@@ -12,6 +12,17 @@ import { multiModelManager, type MultiModelPoolStatus } from './multiModel.ts';
 
 export { multiModelManager, type MultiModelPoolStatus };
 
+export async function probeVoiceModels(): Promise<MultiModelPoolStatus> {
+  const ai = createGeminiClient();
+  return multiModelManager.probeModels(async (model) => {
+    await ai.models.generateContent({
+      model: model.id,
+      contents: 'ok',
+      config: { maxOutputTokens: 1 },
+    });
+  });
+}
+
 const geminiParsedIntentSchema = z.object({
   intent: z.enum(ALLOWLISTED_VOICE_INTENTS),
   detected_language: z.enum(['Hindi', 'Hinglish', 'English']).default('Hinglish'),

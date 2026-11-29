@@ -21,7 +21,7 @@ import {
   voiceCommandSchema,
 } from '../lib/validation.ts';
 import { computeRestockOrderQty } from '../lib/domainLogic.ts';
-import { multiModelManager, processVoiceCommand } from '../lib/geminiVoice.ts';
+import { multiModelManager, probeVoiceModels, processVoiceCommand } from '../lib/geminiVoice.ts';
 
 type AsyncHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
@@ -47,23 +47,29 @@ export function createApiRouter(): Router {
   // ---------------------------------------------------------------------------
   // Health & Environment Mode Check
   // ---------------------------------------------------------------------------
-  router.get('/health', (_req, res) => {
-    const supabaseReady = isSupabaseConfigured();
-    const geminiReady = Boolean(
-      process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY',
-    );
-    res.json({
-      success: true,
-      data: {
-        status: 'ok',
-        mode: supabaseReady ? 'supabase' : 'demo',
-        supabase_configured: supabaseReady,
-        gemini_configured: geminiReady,
-        ai_models: multiModelManager.getStatus(),
-        timestamp: new Date().toISOString(),
-      },
-    });
-  });
+  router.get(
+    '/health',
+    asyncHandler(async (req, res) => {
+      const supabaseReady = isSupabaseConfigured();
+      const geminiReady = Boolean(
+        process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY',
+      );
+      if (req.query.probe === '1' && geminiReady) {
+        await probeVoiceModels().catch(() => {});
+      }
+      res.json({
+        success: true,
+        data: {
+          status: 'ok',
+          mode: supabaseReady ? 'supabase' : 'demo',
+          supabase_configured: supabaseReady,
+          gemini_configured: geminiReady,
+          ai_models: multiModelManager.getStatus(),
+          timestamp: new Date().toISOString(),
+        },
+      });
+    }),
+  );
 
   router.post(
     '/auth/demo',

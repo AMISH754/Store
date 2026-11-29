@@ -223,6 +223,30 @@ export class MultiModelManager {
     }
   }
 
+  /**
+   * Probes each active model with a lightweight check so silently retired (404)
+   * or rate-limited (429/503) models are flagged before user traffic hits them.
+   */
+  async probeModels(probeFn: (model: GeminiModelConfig) => Promise<void>): Promise<MultiModelPoolStatus> {
+    await Promise.all(
+      this.states
+        .filter((s) => !s.disabled)
+        .map(async (state) => {
+          try {
+            await probeFn(state.config);
+          } catch (err) {
+            if (isUnavailableModelError(err)) {
+              state.disabled = true;
+            } else if (isRateLimitError(err)) {
+              state.rateLimitHits += 1;
+              state.cooldownUntilMs = Date.now() + this.cooldownDurationMs;
+            }
+          }
+        }),
+    );
+    return this.getStatus();
+  }
+
   async executeWithMultiModel<T>(
     fn: (model: GeminiModelConfig, supportsThinking: boolean) => Promise<T>,
   ): Promise<MultiModelExecutionResult<T>> {

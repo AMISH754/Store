@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   BarChart3,
@@ -9,6 +9,7 @@ import {
   Receipt,
   Settings,
   ShoppingCart,
+  WifiOff,
 } from 'lucide-react';
 import type { Shop } from '../types/dukaan';
 import { getInitials } from '../lib/format';
@@ -57,6 +58,20 @@ export function Layout({
   children,
 }: LayoutProps) {
   const reduced = useReducedMotion();
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false,
+  );
+
+  useEffect(() => {
+    const goOffline = () => setIsOffline(true);
+    const goOnline = () => setIsOffline(false);
+    window.addEventListener('offline', goOffline);
+    window.addEventListener('online', goOnline);
+    return () => {
+      window.removeEventListener('offline', goOffline);
+      window.removeEventListener('online', goOnline);
+    };
+  }, []);
 
   return (
     <div className="flex min-h-screen bg-[#F9FAF8] text-[#1A2E33] dark:bg-[#192D31] dark:text-[#DDEFE3]">
@@ -173,6 +188,15 @@ export function Layout({
         </header>
 
         <main className="mx-auto w-full max-w-[1220px] flex-1 px-4 pb-24 pt-5 sm:px-7 lg:pb-10 lg:pt-7">
+          {isOffline && (
+            <div
+              role="status"
+              className="mb-4 flex items-center gap-2 rounded-xl border border-[#F4C982] bg-[#FEF6E6] px-4 py-2.5 text-xs font-medium text-[#7A4B06] dark:border-[#6A4A18] dark:bg-[#3A2D18] dark:text-[#F4C982]"
+            >
+              <WifiOff className="h-4 w-4 shrink-0" />
+              Internet band hai — voice aur database sync tabhi chalega jab network wapas aayega.
+            </div>
+          )}
           {children}
         </main>
 

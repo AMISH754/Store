@@ -1,0 +1,16 @@
+{
+  "name": "DukaanMitra — Voice-First Kirana Manager",
+  "short_name": "DukaanMitra",
+  "description": "Bolkar stock, bikri aur udhaar sambhaalo — Hindi, Hinglish ya English me.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FCFBF9",
+  "theme_color": "#2A484E",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

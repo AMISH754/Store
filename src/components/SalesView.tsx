@@ -292,7 +292,7 @@ export function SalesView({ shop, onDataMutated, refreshTrigger }: SalesViewProp
             </select>
           </div>
 
-          <div className="mt-4 max-h-80 overflow-y-auto">
+          <div className="mt-4 max-h-80 overflow-auto">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-[#E6ECE9] text-xs font-semibold text-[#607A80] dark:border-[#35565D] dark:text-[#9EC4B2]">

@@ -82,6 +82,13 @@ export function VoiceAssistantView({
   const reduced = useReducedMotion();
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const successTimerRef = useRef<number | null>(null);
+  const speechSupported =
+    typeof window !== 'undefined' &&
+    Boolean(
+      (window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown })
+        .SpeechRecognition ||
+        (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition,
+    );
 
   const loadModelsStatus = useCallback(async () => {
     try {
@@ -574,6 +581,12 @@ export function VoiceAssistantView({
             </div>
           )}
 
+          {!speechSupported && !errorMsg && (
+            <div className="mt-3 w-full rounded-lg border border-[#DCE6E1] bg-[#F2F7F4] px-3.5 py-2 text-center text-xs text-[#374F54] dark:border-[#35565D] dark:bg-[#1E363B] dark:text-[#BCE3D0]">
+              Is browser me voice mic support nahi hai — neeche type karke ya sample buttons dabakar command chalayein.
+            </div>
+          )}
+
           {/* Text fallback input */}
           <form onSubmit={handleSubmit} className="mt-4 flex w-full gap-2">
             <label htmlFor="voice-text-input" className="sr-only">
@@ -661,7 +674,7 @@ export function VoiceAssistantView({
 
               if (visibleHistory.length === 0) {
                 return (
-                  <p className="py-10 text-center text-sm text-[#607A80]">
+                  <p className="py-10 text-center text-sm text-[#607A80] dark:text-[#9EC4B2]">
                     {history.length === 0
                       ? 'No voice commands recorded yet. Try speaking or typing a command!'
                       : 'Sirf failed commands the. Upar "Failed dikhao" dabakar dekh sakte hain.'}

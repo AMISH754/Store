@@ -121,3 +121,31 @@ test('MultiModelManager throws immediately on non-transient errors without casca
   assert.deepEqual(called, ['model-a']);
   assert.equal(manager.getStatus().models[0].status, 'healthy');
 });
+
+test('MultiModelManager probeModels flags 404 models unavailable and 429 models cooling_down', async () => {
+  const manager = new MultiModelManager(
+    [
+      ...TEST_MODELS,
+      { id: 'model-c', display_name: 'Model C', category: 'Text-out models', supportsThinking: false, rpm_limit: 5 },
+    ],
+    5_000,
+  );
+
+  const status = await manager.probeModels(async (model) => {
+    if (model.id === 'model-a') {
+      const err = new Error('404 NOT_FOUND') as Error & { status: number };
+      err.status = 404;
+      throw err;
+    }
+    if (model.id === 'model-b') {
+      const err = new Error('429 rate limit') as Error & { status: number };
+      err.status = 429;
+      throw err;
+    }
+  });
+
+  assert.equal(status.models[0].status, 'unavailable');
+  assert.equal(status.models[1].status, 'cooling_down');
+  assert.equal(status.models[2].status, 'healthy');
+  assert.equal(status.healthy_models_count, 1);
+});
