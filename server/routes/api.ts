@@ -21,7 +21,7 @@ import {
   voiceCommandSchema,
 } from '../lib/validation.ts';
 import { computeRestockOrderQty } from '../lib/domainLogic.ts';
-import { processVoiceCommand } from '../lib/geminiVoice.ts';
+import { multiModelManager, processVoiceCommand } from '../lib/geminiVoice.ts';
 
 type AsyncHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
@@ -59,6 +59,7 @@ export function createApiRouter(): Router {
         mode: supabaseReady ? 'supabase' : 'demo',
         supabase_configured: supabaseReady,
         gemini_configured: geminiReady,
+        ai_models: multiModelManager.getStatus(),
         timestamp: new Date().toISOString(),
       },
     });
@@ -67,6 +68,10 @@ export function createApiRouter(): Router {
   router.post(
     '/auth/demo',
     asyncHandler(async (_req, res) => {
+      if (process.env.NODE_ENV === 'production' && process.env.ENABLE_DEMO_MODE !== 'true') {
+        throw new AppError(403, 'DEMO_DISABLED', 'Demo workspace is disabled in production.');
+      }
+
       if (!isSupabaseConfigured()) {
         res.json({
           success: true,
@@ -556,6 +561,16 @@ export function createApiRouter(): Router {
     asyncHandler(async (req, res) => {
       const history = await dataService.listVoiceCommands(req.auth!, req.shop!.id);
       res.json({ success: true, data: history });
+    }),
+  );
+
+  router.get(
+    '/voice/models',
+    requireAuth,
+    requireShop,
+    asyncHandler(async (_req, res) => {
+      await multiModelManager.syncWithAvailableModels();
+      res.json({ success: true, data: multiModelManager.getStatus() });
     }),
   );
 

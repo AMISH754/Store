@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createExpressApp } from './server/app.ts';
+import { multiModelManager } from './server/lib/multiModel.ts';
 
 export { createExpressApp };
 
@@ -31,6 +32,12 @@ async function startServer(): Promise<void> {
       });
     }
   }
+
+  await multiModelManager.syncWithAvailableModels(true).catch(() => {});
+  const syncTimer = setInterval(() => {
+    void multiModelManager.syncWithAvailableModels(true).catch(() => {});
+  }, 6 * 60 * 60_000);
+  syncTimer.unref?.();
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`DukaanMitra server listening on http://localhost:${port}`);

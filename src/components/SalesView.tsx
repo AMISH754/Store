@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { Minus, Plus, Search, Trash2 } from 'lucide-react';
 import type {
   CustomerKhataSummary,
@@ -10,6 +11,7 @@ import type {
 } from '../types/dukaan';
 import { api } from '../lib/api';
 import { formatCurrency, formatDateTime } from '../lib/format';
+import { CountUp, Skeleton, StaggerContainer, StaggerItem, Toast } from './animations';
 
 interface SalesViewProps {
   shop: Shop;
@@ -30,6 +32,7 @@ export function SalesView({ shop, onDataMutated, refreshTrigger }: SalesViewProp
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [newSaleId, setNewSaleId] = useState<string | null>(null);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -166,8 +169,9 @@ export function SalesView({ shop, onDataMutated, refreshTrigger }: SalesViewProp
       setDiscount('0');
       setNotes('');
       setSelectedSaleId(res.sale.id);
+      setNewSaleId(res.sale.id);
       setSuccessMsg(
-        `Sale #${res.sale.sale_number} recorded (${formatCurrency(res.sale.total_amount, shop.currency)}). Stock updated atomically.`,
+        `Sale #${res.sale.sale_number} recorded (${formatCurrency(res.sale.total_amount, shop.currency)}).`,
       );
       await loadData();
       onDataMutated();
@@ -190,32 +194,44 @@ export function SalesView({ shop, onDataMutated, refreshTrigger }: SalesViewProp
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+      <StaggerContainer staggerDelay={0.06} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Total Revenue</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-            {formatCurrency(kpis.totalRevenue, shop.currency)}
+            {loading && sales.length === 0 ? (
+              <Skeleton className="h-7 w-24" />
+            ) : (
+              <CountUp end={kpis.totalRevenue} prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `} />
+            )}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Transactions</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-            {kpis.count}
+            {loading && sales.length === 0 ? <Skeleton className="h-7 w-14" /> : <CountUp end={kpis.count} />}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Cash / UPI Sales</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1E7E5A] dark:text-[#8EE0B9]">
-            {formatCurrency(kpis.cashUpi, shop.currency)}
+            {loading && sales.length === 0 ? (
+              <Skeleton className="h-7 w-24" />
+            ) : (
+              <CountUp end={kpis.cashUpi} prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `} />
+            )}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Credit Sales</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#A15C07] dark:text-[#F4C982]">
-            {formatCurrency(kpis.creditSales, shop.currency)}
+            {loading && sales.length === 0 ? (
+              <Skeleton className="h-7 w-24" />
+            ) : (
+              <CountUp end={kpis.creditSales} prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `} />
+            )}
           </div>
-        </div>
-      </div>
+        </StaggerItem>
+      </StaggerContainer>
 
       {error && (
         <div
@@ -226,11 +242,9 @@ export function SalesView({ shop, onDataMutated, refreshTrigger }: SalesViewProp
         </div>
       )}
 
-      {successMsg && (
-        <div className="rounded-xl border border-[#BCE3D0] bg-[#E9F5EE] px-4 py-3 text-sm text-[#1E5C45]">
-          {successMsg}
-        </div>
-      )}
+      <AnimatePresence>
+        {successMsg && <Toast message={successMsg} onDismiss={() => setSuccessMsg(null)} />}
+      </AnimatePresence>
 
       {/* Main Split (Matches PDF Page 8) */}
       <div className="grid gap-5 lg:grid-cols-12">
@@ -309,11 +323,13 @@ export function SalesView({ shop, onDataMutated, refreshTrigger }: SalesViewProp
                     return (
                       <tr
                         key={s.id}
-                        className={
+                        className={`transition-colors duration-150 ${
+                          newSaleId === s.id ? 'new-row-flash ' : ''
+                        }${
                           isSelected
                             ? 'bg-[#EAF5EE] dark:bg-[#2F535A]'
                             : 'hover:bg-[#F7FAF8] dark:hover:bg-[#29484F]'
-                        }
+                        }`}
                       >
                         <td className="py-2.5 pr-3">
                           <button

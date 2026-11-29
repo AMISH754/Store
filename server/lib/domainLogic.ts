@@ -260,8 +260,24 @@ export interface VoiceValidationResult {
 
 export const HIGH_IMPACT_CONFIRMATION_THRESHOLD_INR = 2000;
 
+function levenshteinDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  const dp: number[] = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const temp = dp[j];
+      dp[j] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[j], dp[j - 1]);
+      prev = temp;
+    }
+  }
+  return dp[n];
+}
+
 /**
- * Matches a fuzzy voice query (e.g. "chawal", "maggi", "chini") against actual shop inventory.
+ * Matches a fuzzy voice query (e.g. "chawal", "maggie", "chini") against actual shop inventory.
  */
 export function matchShopEntities<T extends { id: string; name: string }>(
   query: string | null | undefined,
@@ -288,6 +304,7 @@ export function matchShopEntities<T extends { id: string; name: string }>(
     biskut: ['biscuit', 'parle'],
     biscuit: ['biscuit', 'parle'],
     maggi: ['maggi', 'noodle'],
+    maggie: ['maggi', 'noodle'],
   };
 
   const searchTerms = new Set<string>([raw]);
@@ -301,7 +318,7 @@ export function matchShopEntities<T extends { id: string; name: string }>(
   const exact = entities.filter((e) => e.name.toLowerCase() === raw);
   if (exact.length === 1) return exact;
 
-  return entities.filter((e) => {
+  const substringMatches = entities.filter((e) => {
     const nameLower = e.name.toLowerCase();
     for (const term of searchTerms) {
       if (nameLower.includes(term) || term.includes(nameLower)) {
@@ -310,6 +327,18 @@ export function matchShopEntities<T extends { id: string; name: string }>(
     }
     return false;
   });
+  if (substringMatches.length > 0) return substringMatches;
+
+  // Fuzzy word-level Levenshtein fallback (handles typos like "Maggie" -> "Maggi", "Tatta" -> "Tata")
+  if (raw.length >= 4) {
+    const maxDist = raw.length >= 7 ? 2 : 1;
+    return entities.filter((e) => {
+      const words = e.name.toLowerCase().split(/\s+/);
+      return words.some((w) => w.length >= 4 && levenshteinDistance(raw, w) <= maxDist);
+    });
+  }
+
+  return [];
 }
 
 /**
@@ -352,11 +381,16 @@ export function evaluateVoiceSafetyGate(
   ) {
     const matches = matchShopEntities(parsed.product_query, context.products);
     if (matches.length === 0) {
+      const sampleNames = context.products
+        .slice(0, 3)
+        .map((p) => p.name)
+        .join(', ');
+      const hint = sampleNames ? ` Jaise: ${sampleNames}...` : '';
       return {
         action: 'clarify',
         clarification_question: parsed.product_query
-          ? `"${parsed.product_query}" inventory mein nahi mila. Kripya sahi product naam batayein.`
-          : 'Kaun sa product? Kripya product ka naam batayein.',
+          ? `"${parsed.product_query}" inventory mein nahi mila. Kaun sa product?${hint}`
+          : `Kaun sa product?${hint}`,
       };
     }
     if (matches.length > 1) {

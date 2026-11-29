@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, Mic, Store } from 'lucide-react';
 import type { PreferredLanguage } from '../types/dukaan';
 import { useAuth } from '../contexts/AuthContext';
+import { FadeUp } from './animations';
 
 interface AuthScreenProps {
   initialMode?: 'login' | 'signup';
@@ -138,7 +139,7 @@ export function AuthScreen({ initialMode = 'login', onBackToLanding }: AuthScree
           )}
         </div>
 
-        <div className="my-12 max-w-md">
+        <FadeUp className="my-12 max-w-md">
           <h1 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
             Your shop. Your voice. Your business, simplified.
           </h1>
@@ -154,7 +155,7 @@ export function AuthScreen({ initialMode = 'login', onBackToLanding }: AuthScree
               ₹500 credit added for Ramesh. Balance ₹1,200.
             </div>
           </div>
-        </div>
+        </FadeUp>
 
         <p className="text-xs text-[#9EC4B2]">
           {backendMode === 'supabase'

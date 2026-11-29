@@ -172,3 +172,24 @@ export interface RestockSuggestion {
   low_stock_threshold: number;
   suggested_order_qty: number;
 }
+
+export interface ModelHealthState {
+  id: string;
+  display_name: string;
+  category: string;
+  rpm_limit: number;
+  requests_in_window: number;
+  total_calls: number;
+  success_count: number;
+  total_errors: number;
+  rate_limit_hits: number;
+  status: 'healthy' | 'cooling_down' | 'exhausted' | 'unavailable';
+  cooldown_until: string | null;
+  cooldown_seconds_remaining: number;
+}
+
+export interface MultiModelPoolStatus {
+  total_models: number;
+  healthy_models_count: number;
+  models: ModelHealthState[];
+}

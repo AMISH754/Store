@@ -1,8 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Minus, Plus, Search, UserPlus, X } from 'lucide-react';
 import type { CustomerKhataSummary, KhataTransaction, Shop } from '../types/dukaan';
 import { api } from '../lib/api';
 import { formatCurrency, formatShortDate, getInitials } from '../lib/format';
+import {
+  CountUp,
+  EASE_OUT,
+  ModalDialog,
+  ModalOverlay,
+  PressableButton,
+  Skeleton,
+  StaggerContainer,
+  StaggerItem,
+  Toast,
+} from './animations';
 
 interface KhataViewProps {
   shop: Shop;
@@ -35,6 +47,9 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
   // Add Customer modal
   const [customerModalOpen, setCustomerModalOpen] = useState(false);
   const [newCustomer, setNewCustomer] = useState({ name: '', phone: '', address: '' });
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [latestTxnId, setLatestTxnId] = useState<string | null>(null);
+  const reduced = useReducedMotion();
 
   const loadKhata = useCallback(async () => {
     setLoading(true);
@@ -116,12 +131,17 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
       } else {
         await api.recordKhataPayment(payload);
       }
+      const modeLabel = entryMode === 'CREDIT' ? 'Credit added' : 'Payment recorded';
       setEntryMode(null);
       setEntryAmount('');
       setEntryDesc('');
       await loadKhata();
       const updatedHistory = await api.getKhataHistory(selectedCustomer.id);
       setHistory(updatedHistory);
+      if (updatedHistory[0]?.id) {
+        setLatestTxnId(updatedHistory[0].id);
+      }
+      setToastMsg(`${modeLabel} for ${selectedCustomer.name}`);
       onDataMutated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to save Khata transaction.');
@@ -145,6 +165,7 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
       setNewCustomer({ name: '', phone: '', address: '' });
       await loadKhata();
       setSelectedId(created.id);
+      setToastMsg(`Added customer ${created.name}`);
       onDataMutated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to create customer.');
@@ -166,50 +187,62 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
           </p>
         </div>
 
-        <button
+        <PressableButton
           type="button"
           onClick={() => setCustomerModalOpen(true)}
-          className="inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-lg bg-[#2A484E] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E353A] cursor-pointer sm:self-auto dark:bg-[#BCE3D0] dark:text-[#192D31]"
+          className="inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-lg bg-[#2A484E] px-4 py-2.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#1E353A] cursor-pointer sm:self-auto dark:bg-[#BCE3D0] dark:text-[#192D31]"
         >
           <UserPlus className="h-4 w-4" /> Add Customer
-        </button>
+        </PressableButton>
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+      <StaggerContainer staggerDelay={0.06} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">
             Total Outstanding
           </div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#A15C07] dark:text-[#F4C982]">
-            {formatCurrency(summary.total_outstanding, shop.currency)}
+            {loading && customers.length === 0 ? (
+              <Skeleton className="h-7 w-24" />
+            ) : (
+              <CountUp end={summary.total_outstanding} prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `} />
+            )}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">
             Customers with balance
           </div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-            {summary.customers_with_balance}
+            {loading && customers.length === 0 ? <Skeleton className="h-7 w-14" /> : <CountUp end={summary.customers_with_balance} />}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">
             Total credit given
           </div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-            {formatCurrency(summary.total_credit, shop.currency)}
+            {loading && customers.length === 0 ? (
+              <Skeleton className="h-7 w-24" />
+            ) : (
+              <CountUp end={summary.total_credit} prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `} />
+            )}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">
             Payments received
           </div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1E7E5A] dark:text-[#8EE0B9]">
-            {formatCurrency(summary.total_payments, shop.currency)}
+            {loading && customers.length === 0 ? (
+              <Skeleton className="h-7 w-24" />
+            ) : (
+              <CountUp end={summary.total_payments} prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `} />
+            )}
           </div>
-        </div>
-      </div>
+        </StaggerItem>
+      </StaggerContainer>
 
       {error && (
         <div
@@ -356,13 +389,17 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
                   <div className="text-xs text-[#607A80] dark:text-[#9EC4B2]">Outstanding</div>
                   <div
                     data-testid="selected-customer-outstanding"
-                    className={`font-mono-num text-2xl font-extrabold ${
+                    className={`font-mono-num text-2xl font-extrabold transition-colors duration-200 ${
                       selectedCustomer.outstanding_balance > 0
                         ? 'text-[#A15C07] dark:text-[#F4C982]'
                         : 'text-[#1E7E5A] dark:text-[#8EE0B9]'
                     }`}
                   >
-                    {formatCurrency(selectedCustomer.outstanding_balance, shop.currency)}
+                    <CountUp
+                      end={selectedCustomer.outstanding_balance}
+                      duration={550}
+                      prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `}
+                    />
                   </div>
                 </div>
               </div>
@@ -371,41 +408,49 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
                 <div className="rounded-xl bg-[#FDF2DC] p-3.5 dark:bg-[#3A3321]">
                   <div className="text-xs text-[#8A5614] dark:text-[#F4C982]">Total credit</div>
                   <div className="mt-1 font-mono-num text-lg font-bold text-[#6E4008] dark:text-[#F8DDB0]">
-                    {formatCurrency(selectedCustomer.total_credit, shop.currency)}
+                    <CountUp
+                      end={selectedCustomer.total_credit}
+                      duration={550}
+                      prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `}
+                    />
                   </div>
                 </div>
                 <div className="rounded-xl bg-[#E4F4EB] p-3.5 dark:bg-[#1E3B34]">
                   <div className="text-xs text-[#1E6B52] dark:text-[#8EE0B9]">Total payments</div>
                   <div className="mt-1 font-mono-num text-lg font-bold text-[#175541] dark:text-[#BCE3D0]">
-                    {formatCurrency(selectedCustomer.total_payments, shop.currency)}
+                    <CountUp
+                      end={selectedCustomer.total_payments}
+                      duration={550}
+                      prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `}
+                    />
                   </div>
                 </div>
               </div>
 
               {/* Action buttons */}
               <div className="mt-4 grid grid-cols-2 gap-3">
-                <button
+                <PressableButton
                   type="button"
                   onClick={() => {
                     setEntryMode('CREDIT');
                     setEntryAmount('');
                     setEntryDesc('');
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#8F5508] py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#764505] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#8F5508] py-2.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#764505] cursor-pointer"
                 >
                   <Plus className="h-4 w-4" /> Add credit (Udhaar)
-                </button>
-                <button
+                </PressableButton>
+                <PressableButton
                   type="button"
                   onClick={() => {
                     setEntryMode('PAYMENT');
                     setEntryAmount('');
                     setEntryDesc('');
                   }}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#366E6A] py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#2A5855] cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#366E6A] py-2.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#2A5855] cursor-pointer"
                 >
                   <Minus className="h-4 w-4" /> Record payment
-                </button>
+                </PressableButton>
               </div>
 
               {/* Inline Credit / Payment Form */}
@@ -505,8 +550,18 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
                           </td>
                         </tr>
                       ) : (
-                        history.map((txn) => (
-                          <tr key={txn.id}>
+                        history.map((txn) => {
+                          const isNew = latestTxnId === txn.id;
+                          return (
+                            <motion.tr
+                              key={txn.id}
+                              initial={isNew && !reduced ? { opacity: 0, y: -10 } : undefined}
+                              animate={isNew && !reduced ? { opacity: 1, y: 0 } : undefined}
+                              transition={{ duration: 0.3, ease: EASE_OUT }}
+                              className={`transition-colors duration-150 hover:bg-[#F7FAF8] dark:hover:bg-[#29484F] ${
+                                isNew ? 'new-row-flash' : ''
+                              }`}
+                            >
                             <td className="py-2.5 pr-3">
                               <div className="text-xs font-semibold text-[#1A3338] dark:text-[#DDEFE3]">
                                 {formatShortDate(txn.created_at)}
@@ -532,8 +587,9 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
                             <td className="py-2.5 text-right font-mono-num text-xs text-[#546E74] dark:text-[#B4D1C2]">
                               {formatCurrency(txn.running_balance ?? 0, shop.currency)}
                             </td>
-                          </tr>
-                        ))
+                          </motion.tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
@@ -545,14 +601,11 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
       </div>
 
       {/* Add Customer Modal */}
-      {customerModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Add Customer"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-[#DCE6E1] bg-white p-6 dark:border-[#35565D] dark:bg-[#233E44]">
+      <AnimatePresence>
+        {customerModalOpen && (
+          <ModalOverlay onClick={() => setCustomerModalOpen(false)}>
+            <ModalDialog className="w-full max-w-md rounded-2xl border border-[#DCE6E1] bg-white p-6 dark:border-[#35565D] dark:bg-[#233E44]">
+              <div role="dialog" aria-modal="true" aria-label="Add Customer">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#1A3338] dark:text-[#DDEFE3]">Add Customer</h2>
               <button
@@ -622,9 +675,15 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+              </div>
+            </ModalDialog>
+          </ModalOverlay>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {toastMsg && <Toast message={toastMsg} onDismiss={() => setToastMsg(null)} />}
+      </AnimatePresence>
     </div>
   );
 }

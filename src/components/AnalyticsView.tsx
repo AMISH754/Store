@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
 import {
   Bar,
   BarChart,
@@ -21,6 +22,7 @@ import type {
 } from '../types/dukaan';
 import { api, type LowStockProductWithRestock } from '../lib/api';
 import { formatCurrency } from '../lib/format';
+import { CountUp, Skeleton, StaggerContainer, StaggerItem } from './animations';
 
 interface AnalyticsViewProps {
   shop: Shop;
@@ -30,6 +32,7 @@ interface AnalyticsViewProps {
 const PIE_COLORS = ['#2A484E', '#8FC9B7', '#D99B2B', '#548C86', '#9BB1B5'];
 
 export function AnalyticsView({ shop, refreshTrigger }: AnalyticsViewProps) {
+  const reduced = useReducedMotion();
   const [days, setDays] = useState<1 | 7 | 30>(7);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [chartData, setChartData] = useState<SalesChartPoint[]>([]);
@@ -161,39 +164,45 @@ export function AnalyticsView({ shop, refreshTrigger }: AnalyticsViewProps) {
       </div>
 
       {/* 5 KPI Cards (Matches PDF Page 9) */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+      <StaggerContainer staggerDelay={0.06} className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {[
           {
             label: 'Revenue',
-            value: summary ? formatCurrency(summary.period_sales, shop.currency) : '—',
+            numValue: summary ? summary.period_sales : null,
+            isCurrency: true,
             tag: 'Actual',
           },
           {
             label: 'Transactions',
-            value: summary ? String(summary.period_transactions) : '—',
+            numValue: summary ? summary.period_transactions : null,
+            isCurrency: false,
             tag: 'Actual',
           },
           {
             label: 'Cash / UPI collected',
-            value: summary ? formatCurrency(summary.cash_collected, shop.currency) : '—',
+            numValue: summary ? summary.cash_collected : null,
+            isCurrency: true,
             tag: 'Actual',
           },
           {
             label: 'Outstanding credit',
-            value: summary ? formatCurrency(summary.outstanding_khata, shop.currency) : '—',
+            numValue: summary ? summary.outstanding_khata : null,
+            isCurrency: true,
             tag: 'Actual',
           },
           {
             label: 'Est. gross profit',
-            value:
+            numValue:
               summary?.estimated_gross_profit !== null &&
               summary?.estimated_gross_profit !== undefined
-                ? formatCurrency(summary.estimated_gross_profit, shop.currency)
-                : 'No cost data',
+                ? summary.estimated_gross_profit
+                : null,
+            isCurrency: true,
+            fallbackText: summary ? 'No cost data' : '—',
             tag: 'Estimate',
           },
         ].map((card) => (
-          <div
+          <StaggerItem
             key={card.label}
             className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]"
           >
@@ -201,14 +210,23 @@ export function AnalyticsView({ shop, refreshTrigger }: AnalyticsViewProps) {
               {card.label}
             </div>
             <div className="mt-1.5 font-mono-num text-xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-              {loading && !summary ? '...' : card.value}
+              {loading && !summary ? (
+                <Skeleton className="h-7 w-24" />
+              ) : card.numValue !== null ? (
+                <CountUp
+                  end={card.numValue}
+                  prefix={card.isCurrency ? (shop.currency === 'INR' ? '₹' : `${shop.currency} `) : ''}
+                />
+              ) : (
+                card.fallbackText || '—'
+              )}
             </div>
             <div className="mt-1 text-[11px] font-semibold text-[#6B858B] dark:text-[#8FB7A5]">
               {card.tag}
             </div>
-          </div>
+          </StaggerItem>
         ))}
-      </div>
+      </StaggerContainer>
 
       {/* Charts Row */}
       <div className="grid gap-5 lg:grid-cols-12">
@@ -234,7 +252,15 @@ export function AnalyticsView({ shop, refreshTrigger }: AnalyticsViewProps) {
                 <Tooltip
                   formatter={(v) => [formatCurrency(Number(v ?? 0), shop.currency), 'Revenue']}
                 />
-                <Bar dataKey="revenue" fill="#366E6A" radius={[6, 6, 0, 0]} maxBarSize={44} />
+                <Bar
+                  dataKey="revenue"
+                  fill="#366E6A"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={44}
+                  isAnimationActive={!reduced}
+                  animationDuration={700}
+                  animationEasing="ease-out"
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -260,6 +286,9 @@ export function AnalyticsView({ shop, refreshTrigger }: AnalyticsViewProps) {
                       innerRadius={45}
                       outerRadius={68}
                       paddingAngle={2}
+                      isAnimationActive={!reduced}
+                      animationDuration={750}
+                      animationEasing="ease-out"
                     >
                       {paymentMix.map((entry, idx) => (
                         <Cell key={entry.name} fill={PIE_COLORS[idx % PIE_COLORS.length]} />

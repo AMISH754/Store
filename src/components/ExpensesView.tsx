@@ -1,8 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { Expense, Shop } from '../types/dukaan';
 import { api } from '../lib/api';
 import { formatCurrency } from '../lib/format';
+import {
+  CountUp,
+  ModalDialog,
+  ModalOverlay,
+  PressableButton,
+  Skeleton,
+  StaggerContainer,
+  StaggerItem,
+  Toast,
+} from './animations';
 
 interface ExpensesViewProps {
   shop: Shop;
@@ -28,6 +39,8 @@ export function ExpensesView({ shop, onDataMutated, refreshTrigger }: ExpensesVi
     expense_date: new Date().toISOString().slice(0, 10),
   });
   const [saving, setSaving] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const loadExpenses = useCallback(async () => {
     setLoading(true);
@@ -113,8 +126,12 @@ export function ExpensesView({ shop, onDataMutated, refreshTrigger }: ExpensesVi
       };
       if (editing) {
         await api.updateExpense(editing.id, payload);
+        setHighlightedId(editing.id);
+        setToastMsg(`Updated expense: ${payload.title}`);
       } else {
-        await api.createExpense(payload);
+        const created = await api.createExpense(payload);
+        setHighlightedId(created.id);
+        setToastMsg(`Added expense: ${payload.title}`);
       }
       setModalOpen(false);
       await loadExpenses();
@@ -149,42 +166,50 @@ export function ExpensesView({ shop, onDataMutated, refreshTrigger }: ExpensesVi
           </p>
         </div>
 
-        <button
+        <PressableButton
           type="button"
           onClick={openAdd}
-          className="inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-lg bg-[#2A484E] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1E353A] cursor-pointer sm:self-auto dark:bg-[#BCE3D0] dark:text-[#192D31]"
+          className="inline-flex items-center gap-1.5 self-start whitespace-nowrap rounded-lg bg-[#2A484E] px-4 py-2.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#1E353A] cursor-pointer sm:self-auto dark:bg-[#BCE3D0] dark:text-[#192D31]"
         >
           <Plus className="h-4 w-4" /> Add Expense
-        </button>
+        </PressableButton>
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+      <StaggerContainer staggerDelay={0.06} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Total Expenses</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-            {formatCurrency(stats.total, shop.currency)}
+            {loading && expenses.length === 0 ? (
+              <Skeleton className="h-7 w-24" />
+            ) : (
+              <CountUp end={stats.total} prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `} />
+            )}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Today</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-            {formatCurrency(stats.todayTotal, shop.currency)}
+            {loading && expenses.length === 0 ? (
+              <Skeleton className="h-7 w-20" />
+            ) : (
+              <CountUp end={stats.todayTotal} prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `} />
+            )}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Top Category</div>
           <div className="mt-1.5 text-xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-            {stats.topCategory}
+            {loading && expenses.length === 0 ? <Skeleton className="h-7 w-24" /> : stats.topCategory}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Entries</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-            {stats.count}
+            {loading && expenses.length === 0 ? <Skeleton className="h-7 w-12" /> : <CountUp end={stats.count} />}
           </div>
-        </div>
-      </div>
+        </StaggerItem>
+      </StaggerContainer>
 
       {error && (
         <div
@@ -240,7 +265,12 @@ export function ExpensesView({ shop, onDataMutated, refreshTrigger }: ExpensesVi
                 </tr>
               ) : (
                 filtered.map((exp) => (
-                  <tr key={exp.id} className="hover:bg-[#F7FAF8] dark:hover:bg-[#29484F]">
+                  <tr
+                    key={exp.id}
+                    className={`transition-colors duration-150 hover:bg-[#F7FAF8] dark:hover:bg-[#29484F] ${
+                      highlightedId === exp.id ? 'new-row-flash' : ''
+                    }`}
+                  >
                     <td className="py-3 pr-3 font-mono-num text-xs text-[#607A80] dark:text-[#9EC4B2]">
                       {exp.expense_date}
                     </td>
@@ -289,14 +319,11 @@ export function ExpensesView({ shop, onDataMutated, refreshTrigger }: ExpensesVi
       </div>
 
       {/* Add/Edit Expense Modal */}
-      {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={editing ? 'Edit Expense' : 'Add Expense'}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-        >
-          <div className="w-full max-w-md rounded-2xl border border-[#DCE6E1] bg-white p-6 dark:border-[#35565D] dark:bg-[#233E44]">
+      <AnimatePresence>
+        {modalOpen && (
+          <ModalOverlay onClick={() => setModalOpen(false)}>
+            <ModalDialog className="w-full max-w-md rounded-2xl border border-[#DCE6E1] bg-white p-6 dark:border-[#35565D] dark:bg-[#233E44]">
+              <div role="dialog" aria-modal="true" aria-label={editing ? 'Edit Expense' : 'Add Expense'}>
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#1A3338] dark:text-[#DDEFE3]">
                 {editing ? 'Edit Expense' : 'Add Expense'}
@@ -403,9 +430,15 @@ export function ExpensesView({ shop, onDataMutated, refreshTrigger }: ExpensesVi
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+              </div>
+            </ModalDialog>
+          </ModalOverlay>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {toastMsg && <Toast message={toastMsg} onDismiss={() => setToastMsg(null)} />}
+      </AnimatePresence>
     </div>
   );
 }

@@ -33,8 +33,11 @@ async function apiFetch(
 
 test.before(async () => {
   // Ensure clean demo store & unset Supabase env so integration tests exercise Express routes cleanly
+  process.env.NODE_ENV = 'test';
   delete process.env.SUPABASE_URL;
   delete process.env.SUPABASE_ANON_KEY;
+  delete process.env.VITE_SUPABASE_URL;
+  delete process.env.VITE_SUPABASE_ANON_KEY;
   demoStore.reset();
 
   const app = createExpressApp();

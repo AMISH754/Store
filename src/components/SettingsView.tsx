@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { LogOut, Moon, Sun } from 'lucide-react';
-import type { PreferredLanguage, Profile, Shop } from '../types/dukaan';
+import { LogOut, Moon, RefreshCw, ShieldCheck, Sun, Zap } from 'lucide-react';
+import type { MultiModelPoolStatus, PreferredLanguage, Profile, Shop } from '../types/dukaan';
 import { api } from '../lib/api';
+import { FadeUp } from './animations';
 
 interface SettingsViewProps {
   shop: Shop;
@@ -41,8 +42,13 @@ export function SettingsView({
 
   const [newPassword, setNewPassword] = useState('');
   const [micPermission, setMicPermission] = useState<string>('Checking...');
+  const [modelsStatus, setModelsStatus] = useState<MultiModelPoolStatus | null>(null);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    api.getVoiceModels().then(setModelsStatus).catch(() => { });
+  }, []);
 
   useEffect(() => {
     setShopName(shop.shop_name);
@@ -126,7 +132,7 @@ export function SettingsView({
   };
 
   return (
-    <div className="space-y-6">
+    <FadeUp className="space-y-6">
       <div>
         <h1 className="text-2xl font-extrabold tracking-tight text-[#1A3338] dark:text-[#DDEFE3]">
           Settings
@@ -141,11 +147,10 @@ export function SettingsView({
       {feedback && (
         <div
           role={feedback.type === 'error' ? 'alert' : 'status'}
-          className={`rounded-xl border px-4 py-3 text-sm ${
-            feedback.type === 'success'
-              ? 'border-[#BCE3D0] bg-[#E9F5EE] text-[#1E5C45]'
-              : 'border-[#F2C6C2] bg-[#FDECEB] text-[#A62B1E]'
-          }`}
+          className={`rounded-xl border px-4 py-3 text-sm ${feedback.type === 'success'
+            ? 'border-[#BCE3D0] bg-[#E9F5EE] text-[#1E5C45]'
+            : 'border-[#F2C6C2] bg-[#FDECEB] text-[#A62B1E]'
+            }`}
         >
           {feedback.text}
         </div>
@@ -281,6 +286,69 @@ export function SettingsView({
               </div>
             </form>
           </section>
+
+          {/* AI Multi-Model Rate-Limit Shield Section */}
+          <section className="rounded-2xl border border-[#E6ECE9] bg-white p-6 dark:border-[#35565D] dark:bg-[#233E44]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-[#1E7E5A] dark:text-[#8EE0B9]" />
+                <h2 className="text-base font-bold text-[#1A3338] dark:text-[#DDEFE3]">
+                  AI Multi-Model Shield
+                </h2>
+              </div>
+              <span className="rounded-full bg-[#E9F5EE] px-2.5 py-0.5 text-xs font-bold text-[#1E7E5A] dark:bg-[#1E363B] dark:text-[#8EE0B9]">
+                {modelsStatus ? `${modelsStatus.healthy_models_count} / ${modelsStatus.total_models} Available` : 'Active'}
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-[#546E74] dark:text-[#9EC4B2]">
+              Distributes voice commands across Google Gemini models (Hydrogen, Flash 3.6, Neon, etc.) and auto-cascades upon 429 quota exhaustion to prevent rate-limit disruptions.
+            </p>
+
+            {modelsStatus && (
+              <div className="mt-4 space-y-2">
+                {modelsStatus.models.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-center justify-between rounded-xl border border-[#E6ECE9] p-3 text-xs dark:border-[#35565D] dark:bg-[#1B3136]"
+                  >
+                    <div className="flex items-center gap-2">
+                      {m.status === 'cooling_down' ? (
+                        <RefreshCw className="h-4 w-4 animate-spin text-[#A62B1E] dark:text-[#F6B4A6]" />
+                      ) : (
+                        <Zap className="h-4 w-4 text-[#1E7E5A] dark:text-[#8EE0B9]" />
+                      )}
+                      <div>
+                        <div className="font-bold text-[#1A3338] dark:text-[#DDEFE3]">
+                          {m.display_name}
+                        </div>
+                        <div className="text-[11px] text-[#607A80] dark:text-[#9EC4B2]">
+                          {m.id} · {m.category}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span
+                        className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                          m.status === 'cooling_down' || m.status === 'unavailable'
+                            ? 'bg-[#FDECEB] text-[#A62B1E] dark:bg-[#492A26] dark:text-[#F6B4A6]'
+                            : 'bg-[#E9F5EE] text-[#1E7E5A] dark:bg-[#1E363B] dark:text-[#8EE0B9]'
+                        }`}
+                      >
+                        {m.status === 'unavailable'
+                          ? 'Unavailable'
+                          : m.status === 'cooling_down'
+                            ? `Cooldown (${m.cooldown_seconds_remaining}s)`
+                            : 'Ready'}
+                      </span>
+                      <div className="mt-0.5 text-[10px] text-[#607A80] dark:text-[#9EC4B2]">
+                        {m.success_count} ok · {m.rate_limit_hits} rate-limits
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
 
         {/* Right: Language + Appearance + Voice */}
@@ -293,11 +361,10 @@ export function SettingsView({
                   key={lang}
                   type="button"
                   onClick={() => handleLanguageChange(lang)}
-                  className={`rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                    language === lang
-                      ? 'bg-[#2A484E] text-white'
-                      : 'text-[#4F686E] hover:text-[#1A3338] dark:text-[#B4D1C2]'
-                  }`}
+                  className={`rounded-lg py-2 text-xs font-semibold transition-colors cursor-pointer ${language === lang
+                    ? 'bg-[#2A484E] text-white'
+                    : 'text-[#4F686E] hover:text-[#1A3338] dark:text-[#B4D1C2]'
+                    }`}
                 >
                   {lang}
                 </button>
@@ -312,11 +379,10 @@ export function SettingsView({
                 type="button"
                 onClick={() => onThemeChange('light')}
                 aria-pressed={theme === 'light'}
-                className={`flex flex-col items-center rounded-xl border-2 p-3 transition-colors cursor-pointer ${
-                  theme === 'light'
-                    ? 'border-[#2A484E] bg-[#F9FAF8]'
-                    : 'border-[#DCE6E1] bg-white dark:border-[#35565D] dark:bg-[#1B3136]'
-                }`}
+                className={`flex flex-col items-center rounded-xl border-2 p-3 transition-colors cursor-pointer ${theme === 'light'
+                  ? 'border-[#2A484E] bg-[#F9FAF8]'
+                  : 'border-[#DCE6E1] bg-white dark:border-[#35565D] dark:bg-[#1B3136]'
+                  }`}
               >
                 <span className="h-10 w-full rounded-lg border border-[#E6ECE9] bg-white" />
                 <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1A3338] dark:text-[#DDEFE3]">
@@ -328,17 +394,15 @@ export function SettingsView({
                 type="button"
                 onClick={() => onThemeChange('dark')}
                 aria-pressed={theme === 'dark'}
-                className={`flex flex-col items-center rounded-xl border-2 p-3 transition-colors cursor-pointer ${
-                  theme === 'dark'
-                    ? 'border-[#BCE3D0] bg-[#2A484E]'
-                    : 'border-[#DCE6E1] bg-white dark:border-[#35565D] dark:bg-[#1B3136]'
-                }`}
+                className={`flex flex-col items-center rounded-xl border-2 p-3 transition-colors cursor-pointer ${theme === 'dark'
+                  ? 'border-[#BCE3D0] bg-[#2A484E]'
+                  : 'border-[#DCE6E1] bg-white dark:border-[#35565D] dark:bg-[#1B3136]'
+                  }`}
               >
                 <span className="h-10 w-full rounded-lg bg-[#2A484E] border border-[#3E646B]" />
                 <span
-                  className={`mt-2 inline-flex items-center gap-1.5 text-xs font-semibold ${
-                    theme === 'dark' ? 'text-[#DDEFE3]' : 'text-[#1A3338] dark:text-[#DDEFE3]'
-                  }`}
+                  className={`mt-2 inline-flex items-center gap-1.5 text-xs font-semibold ${theme === 'dark' ? 'text-[#DDEFE3]' : 'text-[#1A3338] dark:text-[#DDEFE3]'
+                    }`}
                 >
                   <Moon className="h-3.5 w-3.5" /> Dark
                 </span>
@@ -368,14 +432,12 @@ export function SettingsView({
                   aria-checked={spokenResponses}
                   aria-label="Toggle spoken responses"
                   onClick={() => onSpokenResponsesChange(!spokenResponses)}
-                  className={`relative h-6 w-11 rounded-full transition-colors cursor-pointer ${
-                    spokenResponses ? 'bg-[#366E6A]' : 'bg-[#CBD7D1]'
-                  }`}
+                  className={`relative h-6 w-11 rounded-full transition-colors cursor-pointer ${spokenResponses ? 'bg-[#366E6A]' : 'bg-[#CBD7D1]'
+                    }`}
                 >
                   <span
-                    className={`block h-5 w-5 rounded-full bg-white transition-transform ${
-                      spokenResponses ? 'translate-x-5' : 'translate-x-0.5'
-                    }`}
+                    className={`block h-5 w-5 rounded-full bg-white transition-transform ${spokenResponses ? 'translate-x-5' : 'translate-x-0.5'
+                      }`}
                   />
                 </button>
               </div>
@@ -416,6 +478,6 @@ export function SettingsView({
           </section>
         </div>
       </div>
-    </div>
+    </FadeUp>
   );
 }

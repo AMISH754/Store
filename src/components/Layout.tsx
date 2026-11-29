@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   BarChart3,
   BookOpen,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { Shop } from '../types/dukaan';
 import { getInitials } from '../lib/format';
+import { EASE_OUT } from './animations';
 
 export type NavSection =
   | 'dashboard'
@@ -54,6 +56,8 @@ export function Layout({
   isDemoMode,
   children,
 }: LayoutProps) {
+  const reduced = useReducedMotion();
+
   return (
     <div className="flex min-h-screen bg-[#F9FAF8] text-[#1A2E33] dark:bg-[#192D31] dark:text-[#DDEFE3]">
       {/* Desktop Sidebar (#2A484E matching PDF) */}
@@ -90,19 +94,27 @@ export function Layout({
                   type="button"
                   onClick={() => onNavigate(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors cursor-pointer ${
+                  className={`relative flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-150 cursor-pointer ${
                     isActive
-                      ? 'bg-[#BCE3D0] font-semibold text-[#1A3338]'
+                      ? 'font-semibold text-[#1A3338]'
                       : 'text-[#DDEFE3] hover:bg-[#34565D]'
                   }`}
                 >
-                  <span className="flex items-center gap-3 whitespace-nowrap">
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidebar-active-pill"
+                      transition={reduced ? { duration: 0 } : { duration: 0.25, ease: EASE_OUT }}
+                      className="absolute inset-0 rounded-xl bg-[#BCE3D0]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-3 whitespace-nowrap">
                     <Icon className="h-4 w-4 shrink-0" />
                     {item.label}
                   </span>
                   {item.tag && (
                     <span
-                      className={`text-[11px] font-bold ${
+                      className={`relative z-10 text-[11px] font-bold transition-colors duration-150 ${
                         isActive ? 'text-[#1A3338]' : 'text-[#BCE3D0]'
                       }`}
                     >

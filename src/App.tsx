@@ -1,16 +1,52 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LandingPage } from './components/LandingPage';
-import { AuthScreen } from './components/AuthScreen';
 import { Layout, type NavSection } from './components/Layout';
-import { DashboardView } from './components/DashboardView';
-import { VoiceAssistantView } from './components/VoiceAssistantView';
-import { InventoryView } from './components/InventoryView';
-import { KhataView } from './components/KhataView';
-import { SalesView } from './components/SalesView';
-import { ExpensesView } from './components/ExpensesView';
-import { AnalyticsView } from './components/AnalyticsView';
-import { SettingsView } from './components/SettingsView';
+import { PageTransition, Skeleton } from './components/animations';
+
+const AuthScreen = lazy(() =>
+  import('./components/AuthScreen').then((m) => ({ default: m.AuthScreen })),
+);
+const DashboardView = lazy(() =>
+  import('./components/DashboardView').then((m) => ({ default: m.DashboardView })),
+);
+const VoiceAssistantView = lazy(() =>
+  import('./components/VoiceAssistantView').then((m) => ({ default: m.VoiceAssistantView })),
+);
+const InventoryView = lazy(() =>
+  import('./components/InventoryView').then((m) => ({ default: m.InventoryView })),
+);
+const KhataView = lazy(() =>
+  import('./components/KhataView').then((m) => ({ default: m.KhataView })),
+);
+const SalesView = lazy(() =>
+  import('./components/SalesView').then((m) => ({ default: m.SalesView })),
+);
+const ExpensesView = lazy(() =>
+  import('./components/ExpensesView').then((m) => ({ default: m.ExpensesView })),
+);
+const AnalyticsView = lazy(() =>
+  import('./components/AnalyticsView').then((m) => ({ default: m.AnalyticsView })),
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView })),
+);
+
+function ViewFallback() {
+  return (
+    <div className="space-y-4 py-4">
+      <Skeleton className="h-8 w-48" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-24 w-full" />
+      </div>
+      <Skeleton className="h-64 w-full" />
+    </div>
+  );
+}
 
 function DukaanMitraShell() {
   const {
@@ -96,15 +132,21 @@ function DukaanMitraShell() {
     }
 
     return (
-      <AuthScreen
-        initialMode={publicScreen === 'signup' ? 'signup' : 'login'}
-        onBackToLanding={() => setPublicScreen('landing')}
-      />
+      <Suspense fallback={<ViewFallback />}>
+        <AuthScreen
+          initialMode={publicScreen === 'signup' ? 'signup' : 'login'}
+          onBackToLanding={() => setPublicScreen('landing')}
+        />
+      </Suspense>
     );
   }
 
   if (needsShopOnboarding || !shop) {
-    return <AuthScreen />;
+    return (
+      <Suspense fallback={<ViewFallback />}>
+        <AuthScreen />
+      </Suspense>
+    );
   }
 
   return (
@@ -114,75 +156,81 @@ function DukaanMitraShell() {
       shop={shop}
       isDemoMode={isDemoMode}
     >
-      {activeSection === 'dashboard' && (
-        <DashboardView
-          shop={shop}
-          profile={profile}
-          isDemoMode={isDemoMode}
-          onNavigate={handleNavigate}
-          refreshTrigger={refreshTrigger}
-        />
-      )}
-      {activeSection === 'voice' && (
-        <VoiceAssistantView
-          shop={shop}
-          initialPrompt={pendingVoicePrompt}
-          spokenResponsesEnabled={spokenResponses}
-          playbackSpeed={playbackSpeed}
-          onDataMutated={handleDataMutated}
-        />
-      )}
-      {activeSection === 'inventory' && (
-        <InventoryView
-          shop={shop}
-          onOpenVoice={() => handleNavigate('voice')}
-          onDataMutated={handleDataMutated}
-          refreshTrigger={refreshTrigger}
-        />
-      )}
-      {activeSection === 'khata' && (
-        <KhataView
-          shop={shop}
-          onDataMutated={handleDataMutated}
-          refreshTrigger={refreshTrigger}
-        />
-      )}
-      {activeSection === 'sales' && (
-        <SalesView
-          shop={shop}
-          onDataMutated={handleDataMutated}
-          refreshTrigger={refreshTrigger}
-        />
-      )}
-      {activeSection === 'expenses' && (
-        <ExpensesView
-          shop={shop}
-          onDataMutated={handleDataMutated}
-          refreshTrigger={refreshTrigger}
-        />
-      )}
-      {activeSection === 'analytics' && (
-        <AnalyticsView shop={shop} refreshTrigger={refreshTrigger} />
-      )}
-      {activeSection === 'settings' && (
-        <SettingsView
-          shop={shop}
-          profile={profile}
-          isDemoMode={isDemoMode}
-          theme={theme}
-          onThemeChange={setTheme}
-          spokenResponses={spokenResponses}
-          onSpokenResponsesChange={setSpokenResponses}
-          playbackSpeed={playbackSpeed}
-          onPlaybackSpeedChange={setPlaybackSpeed}
-          onUpdatePassword={updatePassword}
-          onRefreshAccount={refreshAccount}
-          onSignOut={async () => {
-            await signOut();
-            setPublicScreen('landing');
-          }}
-        />
-      )}
+      <AnimatePresence mode="wait">
+        <PageTransition key={activeSection}>
+          <Suspense fallback={<ViewFallback />}>
+            {activeSection === 'dashboard' && (
+              <DashboardView
+                shop={shop}
+                profile={profile}
+                isDemoMode={isDemoMode}
+                onNavigate={handleNavigate}
+                refreshTrigger={refreshTrigger}
+              />
+            )}
+            {activeSection === 'voice' && (
+              <VoiceAssistantView
+                shop={shop}
+                initialPrompt={pendingVoicePrompt}
+                spokenResponsesEnabled={spokenResponses}
+                playbackSpeed={playbackSpeed}
+                onDataMutated={handleDataMutated}
+              />
+            )}
+            {activeSection === 'inventory' && (
+              <InventoryView
+                shop={shop}
+                onOpenVoice={() => handleNavigate('voice')}
+                onDataMutated={handleDataMutated}
+                refreshTrigger={refreshTrigger}
+              />
+            )}
+            {activeSection === 'khata' && (
+              <KhataView
+                shop={shop}
+                onDataMutated={handleDataMutated}
+                refreshTrigger={refreshTrigger}
+              />
+            )}
+            {activeSection === 'sales' && (
+              <SalesView
+                shop={shop}
+                onDataMutated={handleDataMutated}
+                refreshTrigger={refreshTrigger}
+              />
+            )}
+            {activeSection === 'expenses' && (
+              <ExpensesView
+                shop={shop}
+                onDataMutated={handleDataMutated}
+                refreshTrigger={refreshTrigger}
+              />
+            )}
+            {activeSection === 'analytics' && (
+              <AnalyticsView shop={shop} refreshTrigger={refreshTrigger} />
+            )}
+            {activeSection === 'settings' && (
+              <SettingsView
+                shop={shop}
+                profile={profile}
+                isDemoMode={isDemoMode}
+                theme={theme}
+                onThemeChange={setTheme}
+                spokenResponses={spokenResponses}
+                onSpokenResponsesChange={setSpokenResponses}
+                playbackSpeed={playbackSpeed}
+                onPlaybackSpeedChange={setPlaybackSpeed}
+                onUpdatePassword={updatePassword}
+                onRefreshAccount={refreshAccount}
+                onSignOut={async () => {
+                  await signOut();
+                  setPublicScreen('landing');
+                }}
+              />
+            )}
+          </Suspense>
+        </PageTransition>
+      </AnimatePresence>
     </Layout>
   );
 }

@@ -1,8 +1,19 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { Mic, Pencil, Plus, Search, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import type { Product, Shop } from '../types/dukaan';
 import { api } from '../lib/api';
 import { formatCurrency } from '../lib/format';
+import {
+  CountUp,
+  ModalDialog,
+  ModalOverlay,
+  PressableButton,
+  Skeleton,
+  StaggerContainer,
+  StaggerItem,
+  Toast,
+} from './animations';
 
 interface InventoryViewProps {
   shop: Shop;
@@ -51,6 +62,8 @@ export function InventoryView({
   const [stockDelta, setStockDelta] = useState('10');
   const [stockMode, setStockMode] = useState<'add' | 'reduce'>('add');
   const [stockError, setStockError] = useState<string | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
 
   const loadProducts = useCallback(async () => {
     setLoading(true);
@@ -188,8 +201,12 @@ export function InventoryView({
 
       if (editingProduct) {
         await api.updateProduct(editingProduct.id, payload);
+        setHighlightedId(editingProduct.id);
+        setToastMsg(`Updated ${payload.name}`);
       } else {
-        await api.createProduct(payload);
+        const created = await api.createProduct(payload);
+        setHighlightedId(created.id);
+        setToastMsg(`Added ${payload.name}`);
       }
       setModalOpen(false);
       await loadProducts();
@@ -214,6 +231,8 @@ export function InventoryView({
     setSaving(true);
     try {
       await api.adjustStock(stockTarget.id, signedDelta);
+      setHighlightedId(stockTarget.id);
+      setToastMsg(`Stock updated for ${stockTarget.name}`);
       setStockTarget(null);
       await loadProducts();
       onDataMutated();
@@ -248,50 +267,54 @@ export function InventoryView({
           </p>
         </div>
         <div className="flex items-center gap-2.5">
-          <button
+          <PressableButton
             type="button"
             onClick={onOpenVoice}
-            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#E6F4EC] px-4 py-2.5 text-xs font-semibold text-[#1E5C45] transition-colors hover:bg-[#D5ECDF] cursor-pointer dark:bg-[#2E5259] dark:text-[#BCE3D0]"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#E6F4EC] px-4 py-2.5 text-xs font-semibold text-[#1E5C45] transition-colors duration-150 hover:bg-[#D5ECDF] cursor-pointer dark:bg-[#2E5259] dark:text-[#BCE3D0]"
           >
             <Mic className="h-3.5 w-3.5" /> Voice se add karo
-          </button>
-          <button
+          </PressableButton>
+          <PressableButton
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#2A484E] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E353A] cursor-pointer dark:bg-[#BCE3D0] dark:text-[#192D31]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#2A484E] px-4 py-2.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#1E353A] cursor-pointer dark:bg-[#BCE3D0] dark:text-[#192D31]"
           >
             <Plus className="h-4 w-4" /> Add Product
-          </button>
+          </PressableButton>
         </div>
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+      <StaggerContainer staggerDelay={0.06} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Total Products</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-            {stats.totalProducts}
+            {loading && products.length === 0 ? <Skeleton className="h-7 w-16" /> : <CountUp end={stats.totalProducts} />}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Total Stock Units</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-            {stats.totalUnits}
+            {loading && products.length === 0 ? <Skeleton className="h-7 w-20" /> : <CountUp end={stats.totalUnits} />}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Low / Out of Stock</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#A15C07] dark:text-[#F4C982]">
-            {stats.lowOrOut}
+            {loading && products.length === 0 ? <Skeleton className="h-7 w-12" /> : <CountUp end={stats.lowOrOut} />}
           </div>
-        </div>
-        <div className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        </StaggerItem>
+        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Est. Inventory Value</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-            {formatCurrency(stats.estValue, shop.currency)}
+            {loading && products.length === 0 ? (
+              <Skeleton className="h-7 w-28" />
+            ) : (
+              <CountUp end={stats.estValue} prefix={shop.currency === 'INR' ? '₹' : `${shop.currency} `} />
+            )}
           </div>
-        </div>
-      </div>
+        </StaggerItem>
+      </StaggerContainer>
 
       {error && (
         <div
@@ -388,6 +411,7 @@ export function InventoryView({
                 </tr>
               ) : (
                 filteredProducts.map((p) => {
+                  const isLowOrOut = p.stock_quantity <= p.low_stock_threshold;
                   const status =
                     p.stock_quantity <= 0
                       ? { label: 'Out of Stock', cls: 'text-[#C23B2B] dark:text-[#F4A69D]' }
@@ -396,7 +420,12 @@ export function InventoryView({
                         : { label: 'In Stock', cls: 'text-[#1E7E5A] dark:text-[#8EE0B9]' };
 
                   return (
-                    <tr key={p.id} className="hover:bg-[#F7FAF8] dark:hover:bg-[#29484F]">
+                    <tr
+                      key={p.id}
+                      className={`transition-colors duration-150 hover:bg-[#F7FAF8] dark:hover:bg-[#29484F] ${
+                        highlightedId === p.id ? 'new-row-flash' : ''
+                      }`}
+                    >
                       <td className="py-3 pr-3 font-semibold text-[#1A3338] dark:text-[#DDEFE3]">
                         {p.name}
                       </td>
@@ -407,7 +436,7 @@ export function InventoryView({
                         {p.sku || '—'}
                       </td>
                       <td className="py-3 pr-3 text-right font-mono-num font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-                        {p.stock_quantity} {p.unit}
+                        <CountUp end={p.stock_quantity} duration={450} /> {p.unit}
                       </td>
                       <td className="py-3 pr-3 text-right font-mono-num text-xs text-[#546E74] dark:text-[#B4D1C2]">
                         {p.purchase_price !== null
@@ -420,8 +449,10 @@ export function InventoryView({
                       <td className="py-3 pr-3 text-right font-mono-num text-xs text-[#607A80] dark:text-[#9EC4B2]">
                         {p.low_stock_threshold}
                       </td>
-                      <td className={`py-3 pr-3 text-xs font-semibold ${status.cls}`}>
-                        {status.label}
+                      <td className={`py-3 pr-3 text-xs font-semibold transition-colors duration-200 ${status.cls}`}>
+                        <span className={isLowOrOut ? 'badge-pulse-3x inline-block' : ''}>
+                          {status.label}
+                        </span>
                       </td>
                       <td className="py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
@@ -469,14 +500,11 @@ export function InventoryView({
       </div>
 
       {/* Add / Edit Product Modal */}
-      {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={editingProduct ? 'Edit Product' : 'Add Product'}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-        >
-          <div className="w-full max-w-lg rounded-2xl border border-[#DCE6E1] bg-white p-6 dark:border-[#35565D] dark:bg-[#233E44]">
+      <AnimatePresence>
+        {modalOpen && (
+          <ModalOverlay onClick={() => setModalOpen(false)}>
+            <ModalDialog className="w-full max-w-lg rounded-2xl border border-[#DCE6E1] bg-white p-6 dark:border-[#35565D] dark:bg-[#233E44]">
+              <div role="dialog" aria-modal="true" aria-label={editingProduct ? 'Edit Product' : 'Add Product'}>
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-[#1A3338] dark:text-[#DDEFE3]">
                 {editingProduct ? `Edit ${editingProduct.name}` : 'Add Product'}
@@ -652,19 +680,18 @@ export function InventoryView({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+              </div>
+            </ModalDialog>
+          </ModalOverlay>
+        )}
+      </AnimatePresence>
 
       {/* Quick Stock Adjustment Modal */}
-      {stockTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Adjust stock for ${stockTarget.name}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-        >
-          <div className="w-full max-w-sm rounded-2xl border border-[#DCE6E1] bg-white p-6 dark:border-[#35565D] dark:bg-[#233E44]">
+      <AnimatePresence>
+        {stockTarget && (
+          <ModalOverlay onClick={() => setStockTarget(null)}>
+            <ModalDialog className="w-full max-w-sm rounded-2xl border border-[#DCE6E1] bg-white p-6 dark:border-[#35565D] dark:bg-[#233E44]">
+              <div role="dialog" aria-modal="true" aria-label={`Adjust stock for ${stockTarget.name}`}>
             <div className="flex items-center justify-between">
               <h2 className="text-base font-bold text-[#1A3338] dark:text-[#DDEFE3]">
                 Adjust Stock · {stockTarget.name}
@@ -749,9 +776,15 @@ export function InventoryView({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+              </div>
+            </ModalDialog>
+          </ModalOverlay>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {toastMsg && <Toast message={toastMsg} onDismiss={() => setToastMsg(null)} />}
+      </AnimatePresence>
     </div>
   );
 }

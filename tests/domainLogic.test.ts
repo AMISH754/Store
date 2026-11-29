@@ -129,3 +129,63 @@ test('voice safety gate resolves Hindi/Hinglish synonyms, flags ambiguity, and e
   assert.equal(confirmed.action, 'execute');
   assert.equal(confirmed.matched_customer_id, 'c-ramesh');
 });
+
+test('voice safety gate handles unknown intent, wrong/duplicate customer, negative amounts, and large sale', () => {
+  const products = [
+    { id: 'p-rice', name: 'Basmati Rice', selling_price: 100, stock_quantity: 25, unit: 'kg' },
+  ];
+  const customers = [
+    { id: 'c1', name: 'Ramesh Kumar' },
+    { id: 'c2', name: 'Ramesh Sharma' },
+    { id: 'c3', name: 'Suresh' },
+  ];
+
+  // Unknown intent -> clarify
+  const unknown = evaluateVoiceSafetyGate(
+    { intent: 'UNKNOWN', detected_language: 'Hinglish', confidence: 0.2 },
+    { products, customers },
+  );
+  assert.equal(unknown.action, 'clarify');
+
+  // Unallowlisted intent -> reject
+  const badIntent = evaluateVoiceSafetyGate(
+    { intent: 'DROP_TABLE' as unknown as 'UNKNOWN', detected_language: 'English', confidence: 0.9 },
+    { products, customers },
+  );
+  assert.equal(badIntent.action, 'reject');
+
+  // Wrong / missing customer -> clarify
+  const missingCust = evaluateVoiceSafetyGate(
+    { intent: 'ADD_KHATA_CREDIT', detected_language: 'Hinglish', customer_query: 'Mahesh', amount: 500, confidence: 0.9 },
+    { products, customers },
+  );
+  assert.equal(missingCust.action, 'clarify');
+
+  // Duplicate customer name -> clarify between both
+  const dupCust = evaluateVoiceSafetyGate(
+    { intent: 'RECORD_KHATA_PAYMENT', detected_language: 'Hinglish', customer_query: 'Ramesh', amount: 500, confidence: 0.9 },
+    { products, customers },
+  );
+  assert.equal(dupCust.action, 'clarify');
+  assert.match(dupCust.clarification_question || '', /Ramesh Kumar.*Ramesh Sharma/);
+
+  // Negative / zero amount -> clarify
+  const negAmt = evaluateVoiceSafetyGate(
+    { intent: 'ADD_KHATA_CREDIT', detected_language: 'Hinglish', customer_query: 'Suresh', amount: -100, confidence: 0.9 },
+    { products, customers },
+  );
+  assert.equal(negAmt.action, 'clarify');
+
+  // Large sale (>= ₹2,000) -> confirm
+  const bigSale = evaluateVoiceSafetyGate(
+    { intent: 'CREATE_SALE', detected_language: 'Hinglish', product_query: 'Basmati Rice', quantity: 25, confidence: 0.9 },
+    { products, customers, confirmed: false },
+  );
+  assert.equal(bigSale.action, 'confirm');
+
+  // Fuzzy match ("Maggie" -> "Maggi 2-Min")
+  const maggiProducts = [
+    { id: 'p-maggi', name: 'Maggi 2-Min', selling_price: 14, stock_quantity: 20, unit: 'pkt' },
+  ];
+  assert.equal(matchShopEntities('Maggie', maggiProducts)[0]?.id, 'p-maggi');
+});

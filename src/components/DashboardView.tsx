@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -29,6 +30,14 @@ import type {
 import type { NavSection } from './Layout';
 import { api } from '../lib/api';
 import { formatCurrency, formatTime, getInitials } from '../lib/format';
+import {
+  CountUp,
+  EASE_OUT,
+  PressableButton,
+  Skeleton,
+  StaggerContainer,
+  StaggerItem,
+} from './animations';
 
 interface DashboardViewProps {
   shop: Shop;
@@ -45,6 +54,7 @@ export function DashboardView({
   onNavigate,
   refreshTrigger,
 }: DashboardViewProps) {
+  const reduced = useReducedMotion();
   const [days, setDays] = useState<1 | 7 | 30>(7);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [chartData, setChartData] = useState<SalesChartPoint[]>([]);
@@ -205,23 +215,29 @@ export function DashboardView({
       </section>
 
       {/* KPI Cards Grid */}
-      <section className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+      <StaggerContainer
+        staggerDelay={0.06}
+        className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6"
+      >
         {[
           {
             label: "Today's Revenue",
-            value: summary ? formatCurrency(summary.today_sales, shop.currency) : '—',
+            numValue: summary ? summary.today_sales : null,
+            isCurrency: true,
             sub: `${summary?.today_transactions ?? 0} sales today`,
             tone: 'default',
           },
           {
             label: `Transactions (${days}d)`,
-            value: summary ? String(summary.period_transactions) : '—',
+            numValue: summary ? summary.period_transactions : null,
+            isCurrency: false,
             sub: summary ? formatCurrency(summary.period_sales, shop.currency) + ' total' : '',
             tone: 'default',
           },
           {
             label: 'Cash & UPI Collected',
-            value: summary ? formatCurrency(summary.cash_collected, shop.currency) : '—',
+            numValue: summary ? summary.cash_collected : null,
+            isCurrency: true,
             sub:
               summary && summary.period_sales > 0
                 ? `${Math.round((summary.cash_collected / summary.period_sales) * 100)}% of revenue`
@@ -230,17 +246,20 @@ export function DashboardView({
           },
           {
             label: 'Outstanding Khata',
-            value: summary ? formatCurrency(summary.outstanding_khata, shop.currency) : '—',
+            numValue: summary ? summary.outstanding_khata : null,
+            isCurrency: true,
             sub: `${summary?.pending_customers_count ?? 0} customers pending`,
             tone: 'amber',
           },
           {
             label: 'Est. Gross Profit',
-            value:
+            numValue:
               summary?.estimated_gross_profit !== null &&
               summary?.estimated_gross_profit !== undefined
-                ? formatCurrency(summary.estimated_gross_profit, shop.currency)
-                : 'No cost data',
+                ? summary.estimated_gross_profit
+                : null,
+            isCurrency: true,
+            fallbackText: summary ? 'No cost data' : '—',
             sub:
               summary?.estimated_gross_profit && summary.period_sales > 0
                 ? `Estimate · ~${Math.round((summary.estimated_gross_profit / summary.period_sales) * 100)}% margin`
@@ -249,12 +268,13 @@ export function DashboardView({
           },
           {
             label: 'Low Stock Products',
-            value: summary ? String(summary.low_stock_count) : '—',
+            numValue: summary ? summary.low_stock_count : null,
+            isCurrency: false,
             sub: `${summary?.out_of_stock_count ?? 0} out of stock`,
             tone: summary && summary.low_stock_count > 0 ? 'red' : 'default',
           },
         ].map((kpi) => (
-          <div
+          <StaggerItem
             key={kpi.label}
             className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]"
           >
@@ -272,12 +292,23 @@ export function DashboardView({
                       : 'text-[#1A3338] dark:text-[#DDEFE3]'
               }`}
             >
-              {loading && !summary ? '...' : kpi.value}
+              {loading && !summary ? (
+                <Skeleton className="h-7 w-24" />
+              ) : kpi.numValue !== null ? (
+                <CountUp
+                  end={kpi.numValue}
+                  prefix={kpi.isCurrency ? (shop.currency === 'INR' ? '₹' : `${shop.currency} `) : ''}
+                />
+              ) : (
+                kpi.fallbackText || '—'
+              )}
             </div>
-            <div className="mt-1 text-xs text-[#6B858B] dark:text-[#8FB7A5]">{kpi.sub}</div>
-          </div>
+            <div className="mt-1 text-xs text-[#6B858B] dark:text-[#8FB7A5]">
+              {loading && !summary ? <Skeleton className="mt-1 h-3 w-20" /> : kpi.sub}
+            </div>
+          </StaggerItem>
         ))}
-      </section>
+      </StaggerContainer>
 
       {/* Revenue Chart + Top-Selling Products */}
       <section className="grid gap-5 lg:grid-cols-12">
@@ -339,6 +370,9 @@ export function DashboardView({
                   strokeWidth={2.5}
                   fill="url(#revGradient)"
                   dot={{ r: 3.5, fill: '#ffffff', stroke: '#2A484E', strokeWidth: 2 }}
+                  isAnimationActive={!reduced}
+                  animationDuration={700}
+                  animationEasing="ease-out"
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -360,7 +394,7 @@ export function DashboardView({
                 No sales recorded in this period yet.
               </p>
             ) : (
-              topProducts.slice(0, 5).map((item) => {
+              topProducts.slice(0, 5).map((item, idx) => {
                 const pct = Math.max(8, Math.round((item.quantity_sold / maxTopQty) * 100));
                 return (
                   <div key={item.product_id}>
@@ -373,9 +407,12 @@ export function DashboardView({
                       </span>
                     </div>
                     <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#E9F1EC] dark:bg-[#192D31]">
-                      <div
+                      <motion.div
+                        initial={reduced ? undefined : { scaleX: 0 }}
+                        animate={reduced ? undefined : { scaleX: 1 }}
+                        transition={{ duration: 0.55, delay: idx * 0.04, ease: EASE_OUT }}
                         className="h-full rounded-full bg-[#366E6A] dark:bg-[#BCE3D0]"
-                        style={{ width: `${pct}%` }}
+                        style={{ width: `${pct}%`, originX: 0 }}
                       />
                     </div>
                   </div>
@@ -390,41 +427,41 @@ export function DashboardView({
       <section>
         <h3 className="text-sm font-bold text-[#1A3338] dark:text-[#DDEFE3]">Quick actions</h3>
         <div className="mt-2.5 flex flex-wrap gap-2.5">
-          <button
+          <PressableButton
             type="button"
             onClick={() => onNavigate('inventory')}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#DCE6E1] bg-white px-4 py-2 text-xs font-semibold text-[#1A3338] transition-colors hover:bg-[#EEF5F1] cursor-pointer dark:border-[#35565D] dark:bg-[#233E44] dark:text-[#DDEFE3]"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#DCE6E1] bg-white px-4 py-2 text-xs font-semibold text-[#1A3338] transition-colors duration-150 hover:bg-[#EEF5F1] cursor-pointer dark:border-[#35565D] dark:bg-[#233E44] dark:text-[#DDEFE3]"
           >
             <Plus className="h-3.5 w-3.5" /> Add Product
-          </button>
-          <button
+          </PressableButton>
+          <PressableButton
             type="button"
             onClick={() => onNavigate('sales')}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#DCE6E1] bg-white px-4 py-2 text-xs font-semibold text-[#1A3338] transition-colors hover:bg-[#EEF5F1] cursor-pointer dark:border-[#35565D] dark:bg-[#233E44] dark:text-[#DDEFE3]"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#DCE6E1] bg-white px-4 py-2 text-xs font-semibold text-[#1A3338] transition-colors duration-150 hover:bg-[#EEF5F1] cursor-pointer dark:border-[#35565D] dark:bg-[#233E44] dark:text-[#DDEFE3]"
           >
             ₹ Record Sale
-          </button>
-          <button
+          </PressableButton>
+          <PressableButton
             type="button"
             onClick={() => onNavigate('khata')}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#DCE6E1] bg-white px-4 py-2 text-xs font-semibold text-[#1A3338] transition-colors hover:bg-[#EEF5F1] cursor-pointer dark:border-[#35565D] dark:bg-[#233E44] dark:text-[#DDEFE3]"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#DCE6E1] bg-white px-4 py-2 text-xs font-semibold text-[#1A3338] transition-colors duration-150 hover:bg-[#EEF5F1] cursor-pointer dark:border-[#35565D] dark:bg-[#233E44] dark:text-[#DDEFE3]"
           >
             <UserPlus className="h-3.5 w-3.5" /> Add Customer
-          </button>
-          <button
+          </PressableButton>
+          <PressableButton
             type="button"
             onClick={() => onNavigate('khata')}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#DCE6E1] bg-white px-4 py-2 text-xs font-semibold text-[#1A3338] transition-colors hover:bg-[#EEF5F1] cursor-pointer dark:border-[#35565D] dark:bg-[#233E44] dark:text-[#DDEFE3]"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#DCE6E1] bg-white px-4 py-2 text-xs font-semibold text-[#1A3338] transition-colors duration-150 hover:bg-[#EEF5F1] cursor-pointer dark:border-[#35565D] dark:bg-[#233E44] dark:text-[#DDEFE3]"
           >
             <BookOpen className="h-3.5 w-3.5" /> Add Khata Entry
-          </button>
-          <button
+          </PressableButton>
+          <PressableButton
             type="button"
             onClick={() => onNavigate('voice')}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#2A484E] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1E353A] cursor-pointer dark:bg-[#BCE3D0] dark:text-[#192D31]"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#2A484E] px-4 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#1E353A] cursor-pointer dark:bg-[#BCE3D0] dark:text-[#192D31]"
           >
             <Mic className="h-3.5 w-3.5" /> Open Voice Assistant
-          </button>
+          </PressableButton>
         </div>
       </section>
 
@@ -465,7 +502,7 @@ export function DashboardView({
                   </tr>
                 ) : (
                   filteredRecentSales.map((sale) => (
-                    <tr key={sale.id} className="hover:bg-[#F7FAF8] dark:hover:bg-[#29484F]">
+                    <tr key={sale.id} className="transition-colors duration-150 hover:bg-[#F7FAF8] dark:hover:bg-[#29484F]">
                       <td className="py-3 pr-3 font-mono-num text-xs font-semibold text-[#1A3338] dark:text-[#DDEFE3]">
                         #{sale.sale_number}
                       </td>
@@ -541,7 +578,7 @@ export function DashboardView({
                           {item.stock_quantity} {item.unit}
                         </div>
                         <div
-                          className={`inline-flex items-center gap-1 text-xs font-semibold ${
+                          className={`badge-pulse-3x inline-flex items-center gap-1 text-xs font-semibold ${
                             isOut
                               ? 'text-[#C23B2B] dark:text-[#F4A69D]'
                               : 'text-[#A15C07] dark:text-[#F4C982]'

@@ -3,6 +3,7 @@ import type {
   DashboardSummary,
   Expense,
   KhataTransaction,
+  MultiModelPoolStatus,
   PaymentMethod,
   PaymentStatus,
   PreferredLanguage,
@@ -107,6 +108,9 @@ export interface VoiceCommandResponse {
   requires_confirmation?: boolean;
   confirmation_prompt?: string;
   verified_data?: Record<string, unknown>;
+  model_used?: string;
+  model_display_name?: string;
+  fallback_occurred?: boolean;
 }
 
 export interface LowStockProductWithRestock extends Product {
@@ -242,6 +246,7 @@ export const api = {
   getDashboardLowStock: () => request<LowStockProductWithRestock[]>('/dashboard/low-stock'),
   getPendingPayments: () => request<CustomerKhataSummary[]>('/dashboard/pending-payments'),
 
+  getVoiceModels: () => request<MultiModelPoolStatus>('/voice/models'),
   getVoiceHistory: () => request<VoiceCommandRecord[]>('/voice/history'),
   sendVoiceCommand: (
     payload: { text: string; language: PreferredLanguage; confirmed?: boolean },

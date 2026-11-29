@@ -49,6 +49,36 @@ export function createExpressApp(): Express {
     next();
   });
 
+  // In-memory sliding-window rate limiter for API protection
+  function createRateLimiter(windowMs: number, maxRequests: number) {
+    const hits = new Map<string, number[]>();
+    return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+      const key = `${req.ip || 'unknown'}:${req.baseUrl}${req.path}`;
+      const now = Date.now();
+      const cutoff = now - windowMs;
+      const recent = (hits.get(key) || []).filter((t) => t > cutoff);
+      if (recent.length >= maxRequests) {
+        const retryAfterSec = Math.max(1, Math.ceil((recent[0] + windowMs - now) / 1000));
+        res.setHeader('Retry-After', String(retryAfterSec));
+        res.status(429).json({
+          success: false,
+          error: {
+            code: 'RATE_LIMIT_EXCEEDED',
+            message: 'Too many requests. Please slow down and try again shortly.',
+          },
+        });
+        return;
+      }
+      recent.push(now);
+      hits.set(key, recent);
+      next();
+    };
+  }
+
+  app.use('/api/voice/command', createRateLimiter(60_000, 30));
+  app.use('/api/auth/demo', createRateLimiter(60_000, 20));
+  app.use('/api', createRateLimiter(60_000, 120));
+
   app.use(express.json({ limit: '1mb' }));
 
   // Mount REST API before frontend static/Vite middleware

@@ -1,4 +1,5 @@
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { z } from 'zod';
 import type { AuthContext } from '../middleware/auth.ts';
 import type { Shop, VoiceCommandRecord } from '../../src/types/dukaan.ts';
 import {
@@ -7,6 +8,21 @@ import {
   type ParsedVoiceIntent,
 } from './domainLogic.ts';
 import { AppError, dataService } from './dataService.ts';
+import { multiModelManager, type MultiModelPoolStatus } from './multiModel.ts';
+
+export { multiModelManager, type MultiModelPoolStatus };
+
+const geminiParsedIntentSchema = z.object({
+  intent: z.enum(ALLOWLISTED_VOICE_INTENTS),
+  detected_language: z.enum(['Hindi', 'Hinglish', 'English']).default('Hinglish'),
+  product_query: z.string().nullable().optional(),
+  customer_query: z.string().nullable().optional(),
+  quantity: z.number().finite().nullable().optional(),
+  amount: z.number().finite().nullable().optional(),
+  payment_method: z.enum(['cash', 'UPI', 'card', 'credit', 'other']).nullable().optional(),
+  notes: z.string().nullable().optional(),
+  confidence: z.number().min(0).max(1).default(0.5),
+});
 
 function createGeminiClient(): GoogleGenAI {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
@@ -28,9 +44,18 @@ function createGeminiClient(): GoogleGenAI {
   });
 }
 
+export interface ExtractedVoiceIntentOutput {
+  parsed: ParsedVoiceIntent;
+  modelUsed: string;
+  modelDisplayName: string;
+  fallbackOccurred: boolean;
+}
+
 /**
- * Calls Gemini 4 Hydrogen on the server to extract a strictly typed JSON intent
+ * Calls the MultiModelManager to extract a strictly typed JSON intent
  * and entities from Hindi, Hinglish, or English voice transcriptions.
+ * Automatically rotates and cascades across healthy Gemini models (e.g. Gemini 4 Hydrogen,
+ * Gemini 3.6 Flash, Gemini 4 Neon, Gemini 2.5 Flash) to avoid 429 rate limit errors.
  * Gemini NEVER executes SQL, NEVER writes to DB, and NEVER computes final totals.
  */
 async function extractVoiceIntentWithGemini(
@@ -38,7 +63,7 @@ async function extractVoiceIntentWithGemini(
   preferredLanguage: 'Hindi' | 'English' | 'Hinglish',
   productNames: string[],
   customerNames: string[],
-): Promise<ParsedVoiceIntent> {
+): Promise<ExtractedVoiceIntentOutput> {
   const ai = createGeminiClient();
 
   const systemInstruction = `You are DukaanMitra's strict voice intent parser for Indian kirana shops.
@@ -55,53 +80,90 @@ Examples:
 - "Aaj ki total sale kitni hui?" -> intent: GET_TODAY_SALES
 - "Jo products kam stock mein hain unki list dikhao" -> intent: GET_LOW_STOCK
 - "Kitna udhaar baaki hai?" -> intent: GET_KHATA_SUMMARY
+- "Bijli ka bill 1200 rupaye bhara" -> intent: RECORD_EXPENSE, amount: 1200
 
 Known products in this shop: ${productNames.slice(0, 60).join(', ') || 'None'}
 Known customers in this shop: ${customerNames.slice(0, 60).join(', ') || 'None'}
 Preferred language: ${preferredLanguage}`;
 
-  const response = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: text,
-    config: {
-      systemInstruction,
-      thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          intent: {
-            type: Type.STRING,
-            enum: [...ALLOWLISTED_VOICE_INTENTS],
-          },
-          detected_language: {
-            type: Type.STRING,
-            enum: ['Hindi', 'Hinglish', 'English'],
-          },
-          product_query: { type: Type.STRING, nullable: true },
-          customer_query: { type: Type.STRING, nullable: true },
-          quantity: { type: Type.NUMBER, nullable: true },
-          amount: { type: Type.NUMBER, nullable: true },
-          payment_method: {
-            type: Type.STRING,
-            enum: ['cash', 'UPI', 'card', 'credit', 'other'],
-            nullable: true,
-          },
-          notes: { type: Type.STRING, nullable: true },
-          confidence: { type: Type.NUMBER },
-        },
-        required: ['intent', 'detected_language', 'confidence'],
+  const responseSchema = {
+    type: Type.OBJECT,
+    properties: {
+      intent: {
+        type: Type.STRING,
+        enum: [...ALLOWLISTED_VOICE_INTENTS],
       },
+      detected_language: {
+        type: Type.STRING,
+        enum: ['Hindi', 'Hinglish', 'English'],
+      },
+      product_query: { type: Type.STRING, nullable: true },
+      customer_query: { type: Type.STRING, nullable: true },
+      quantity: { type: Type.NUMBER, nullable: true },
+      amount: { type: Type.NUMBER, nullable: true },
+      payment_method: {
+        type: Type.STRING,
+        enum: ['cash', 'UPI', 'card', 'credit', 'other'],
+        nullable: true,
+      },
+      notes: { type: Type.STRING, nullable: true },
+      confidence: { type: Type.NUMBER },
     },
+    required: ['intent', 'detected_language', 'confidence'],
+  };
+
+  const exec = await multiModelManager.executeWithMultiModel(async (model, supportsThinking) => {
+    const config: Record<string, unknown> = {
+      systemInstruction,
+      responseMimeType: 'application/json',
+      responseSchema,
+    };
+
+    if (supportsThinking) {
+      config.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
+    }
+
+    const response = await ai.models.generateContent({
+      model: model.id,
+      contents: text,
+      config,
+    });
+
+    const rawText = (response.text || '').trim();
+    if (!rawText) {
+      return {
+        intent: 'UNKNOWN',
+        detected_language: preferredLanguage,
+        confidence: 0,
+      } satisfies ParsedVoiceIntent;
+    }
+
+    try {
+      const jsonObj = JSON.parse(rawText);
+      const validated = geminiParsedIntentSchema.safeParse(jsonObj);
+      if (!validated.success) {
+        return {
+          intent: 'UNKNOWN',
+          detected_language: preferredLanguage,
+          confidence: 0,
+        } satisfies ParsedVoiceIntent;
+      }
+      return validated.data as ParsedVoiceIntent;
+    } catch {
+      return {
+        intent: 'UNKNOWN',
+        detected_language: preferredLanguage,
+        confidence: 0,
+      } satisfies ParsedVoiceIntent;
+    }
   });
 
-  const rawText = (response.text || '').trim();
-  if (!rawText) {
-    throw new AppError(502, 'GEMINI_EMPTY_RESPONSE', 'Gemini returned an empty intent response.');
-  }
-
-  const parsed = JSON.parse(rawText) as ParsedVoiceIntent;
-  return parsed;
+  return {
+    parsed: exec.result,
+    modelUsed: exec.modelUsed,
+    modelDisplayName: exec.modelDisplayName,
+    fallbackOccurred: exec.fallbackOccurred,
+  };
 }
 
 function formatInr(amount: number): string {
@@ -115,6 +177,9 @@ export interface VoiceCommandExecutionOutput {
   requires_confirmation?: boolean;
   confirmation_prompt?: string;
   verified_data?: Record<string, unknown>;
+  model_used?: string;
+  model_display_name?: string;
+  fallback_occurred?: boolean;
 }
 
 /**
@@ -142,17 +207,19 @@ export async function processVoiceCommand(
     dataService.listCustomers(auth, shop.id),
   ]);
 
-  let parsed: ParsedVoiceIntent;
+  let extracted: ExtractedVoiceIntentOutput;
   try {
-    parsed = await extractVoiceIntentWithGemini(
+    extracted = await extractVoiceIntentWithGemini(
       input.text,
       input.language,
       products.map((p) => p.name),
       customers.map((c) => c.name),
     );
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Failed to parse voice command with Gemini.';
-    const failedRecord = await dataService.logVoiceCommand(auth, {
+    console.error('[GeminiVoice] Voice intent extraction failed:', err);
+    const friendlyMsg =
+      'Abhi assistant busy hai, thodi der baad try karo. Ya neeche type karke bhi bata sakte ho.';
+    await dataService.logVoiceCommand(auth, {
       shop_id: shop.id,
       user_id: auth.userId,
       original_text: input.text,
@@ -160,12 +227,14 @@ export async function processVoiceCommand(
       interpreted_intent: 'UNKNOWN',
       extracted_entities: {},
       execution_status: 'failed',
-      execution_result: { reply: message },
-      error_message: message,
+      execution_result: { reply: friendlyMsg },
+      error_message: err instanceof Error ? err.message : 'Gemini parse error',
     });
-    if (err instanceof AppError) throw err;
-    throw new AppError(502, 'AI_PARSE_ERROR', `${message} (logged as ${failedRecord.id})`);
+    if (err instanceof AppError && err.code === 'GEMINI_NOT_CONFIGURED') throw err;
+    throw new AppError(502, 'AI_PARSE_ERROR', friendlyMsg);
   }
+
+  const { parsed, modelUsed, modelDisplayName, fallbackOccurred } = extracted;
 
   const safety = evaluateVoiceSafetyGate(parsed, {
     products,
@@ -183,10 +252,22 @@ export async function processVoiceCommand(
       interpreted_intent: parsed.intent,
       extracted_entities: parsed as unknown as Record<string, unknown>,
       execution_status: 'clarification_needed',
-      execution_result: { reply },
+      execution_result: {
+        reply,
+        model_used: modelUsed,
+        model_display_name: modelDisplayName,
+        fallback_occurred: fallbackOccurred,
+      },
       error_message: null,
     });
-    return { command: record, reply, status: 'clarification_needed' };
+    return {
+      command: record,
+      reply,
+      status: 'clarification_needed',
+      model_used: modelUsed,
+      model_display_name: modelDisplayName,
+      fallback_occurred: fallbackOccurred,
+    };
   }
 
   if (safety.action === 'confirm') {
@@ -199,7 +280,13 @@ export async function processVoiceCommand(
       interpreted_intent: parsed.intent,
       extracted_entities: parsed as unknown as Record<string, unknown>,
       execution_status: 'confirmation_required',
-      execution_result: { reply: prompt, estimated_impact_amount: safety.estimated_impact_amount },
+      execution_result: {
+        reply: prompt,
+        estimated_impact_amount: safety.estimated_impact_amount,
+        model_used: modelUsed,
+        model_display_name: modelDisplayName,
+        fallback_occurred: fallbackOccurred,
+      },
       error_message: null,
     });
     return {
@@ -208,6 +295,9 @@ export async function processVoiceCommand(
       status: 'confirmation_required',
       requires_confirmation: true,
       confirmation_prompt: prompt,
+      model_used: modelUsed,
+      model_display_name: modelDisplayName,
+      fallback_occurred: fallbackOccurred,
     };
   }
 
@@ -221,10 +311,22 @@ export async function processVoiceCommand(
       interpreted_intent: parsed.intent,
       extracted_entities: parsed as unknown as Record<string, unknown>,
       execution_status: 'failed',
-      execution_result: { reply: msg },
+      execution_result: {
+        reply: msg,
+        model_used: modelUsed,
+        model_display_name: modelDisplayName,
+        fallback_occurred: fallbackOccurred,
+      },
       error_message: msg,
     });
-    return { command: record, reply: msg, status: 'failed' };
+    return {
+      command: record,
+      reply: msg,
+      status: 'failed',
+      model_used: modelUsed,
+      model_display_name: modelDisplayName,
+      fallback_occurred: fallbackOccurred,
+    };
   }
 
   // Execute ONLY the allowlisted backend operation and verify database confirmation
@@ -398,7 +500,13 @@ export async function processVoiceCommand(
       interpreted_intent: parsed.intent,
       extracted_entities: parsed as unknown as Record<string, unknown>,
       execution_status: status,
-      execution_result: { reply, ...verifiedData },
+      execution_result: {
+        reply,
+        model_used: modelUsed,
+        model_display_name: modelDisplayName,
+        fallback_occurred: fallbackOccurred,
+        ...verifiedData,
+      },
       error_message: null,
     });
 
@@ -407,6 +515,9 @@ export async function processVoiceCommand(
       reply,
       status,
       verified_data: verifiedData,
+      model_used: modelUsed,
+      model_display_name: modelDisplayName,
+      fallback_occurred: fallbackOccurred,
     };
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : 'Database operation failed.';
@@ -418,13 +529,21 @@ export async function processVoiceCommand(
       interpreted_intent: parsed.intent,
       extracted_entities: parsed as unknown as Record<string, unknown>,
       execution_status: 'failed',
-      execution_result: { reply: errMsg },
+      execution_result: {
+        reply: errMsg,
+        model_used: modelUsed,
+        model_display_name: modelDisplayName,
+        fallback_occurred: fallbackOccurred,
+      },
       error_message: errMsg,
     });
     return {
       command: record,
       reply: `Operation complete nahi ho paya: ${errMsg}`,
       status: 'failed',
+      model_used: modelUsed,
+      model_display_name: modelDisplayName,
+      fallback_occurred: fallbackOccurred,
     };
   }
 }
