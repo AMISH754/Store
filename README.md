@@ -9,7 +9,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4.3-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
 [![Express](https://img.shields.io/badge/Express-4.21-lightgrey?logo=express)](https://expressjs.com/)
 [![PostgreSQL & Supabase](https://img.shields.io/badge/Supabase-PostgreSQL_15%2B-3ECF8E?logo=supabase)](https://supabase.com/)
-[![Google Gemini](https://img.shields.io/badge/Google_Gemini-4_Hydrogen-8E75B2?logo=google)](https://ai.google.dev/)
+[![Google Gemini](https://img.shields.io/badge/Google_Gemini-Multi--Model_Shield-8E75B2?logo=google)](https://ai.google.dev/)
 [![Tests](https://img.shields.io/badge/Tests-Node.js_Native_Test_Runner-success)](https://nodejs.org/)
 
 ---
@@ -74,8 +74,9 @@ In India, over **12 million Kirana (corner grocery) stores** form the backbone o
 * **Dual Feedback Loop**: Visual interactive interface + browser-native Speech Synthesis (Text-to-Speech) with customizable playback speeds (0.8x, 1.0x, 1.2x).
 * **Push-to-Talk & Keyboard Support**: One-click microphone toggle or natural text input for loud shop environments.
 
-### 2. 🛡️ Dual-Layer Voice Safety Gate (Zero-Hallucination Guarantee)
-* **Decoupled LLM Architecture**: Google Gemini 4 Hydrogen is used exclusively for structured intent and entity extraction.
+### 2. 🛡️ Dual-Layer Voice Safety Gate & Multi-Model Shield
+* **Decoupled LLM Architecture**: Google Gemini (`gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.8-flash`) is used exclusively for structured intent and entity extraction, validated with **Zod**.
+* **Multi-Model Rate-Limit & Availability Shield**: Automatically syncs with Gemini's `ListModels` API on server startup and every 6 hours, disables unavailable (`404`) models for the session, cascades across healthy models on `429`/`503` rate limits, and auto-adds a working flash fallback if configured models expire.
 * **Strict SQL & Write Barrier**: Gemini **never** writes directly to PostgreSQL, **never** generates unvalidated SQL, and **never** invents prices or customer balances.
 * **High-Impact Confirmation Safeguards**: Any command involving more than ₹2,000 or customer credit exceeding ₹500 requires explicit merchant confirmation before database commitment.
 * **Conversational Clarifications**: If an item name or customer match is ambiguous, DukaanMitra proactively asks clarifying questions rather than guessing.
@@ -256,7 +257,8 @@ dukaanmitra/
     │   │   ├── dataService.ts              # Unified data abstraction (Demo vs Supabase)
     │   │   ├── demoStore.ts                # In-memory realistic Kirana dataset
     │   │   ├── domainLogic.ts              # Integer-paise math, safety gates & restock algorithms
-    │   │   ├── geminiVoice.ts              # Gemini 4 Hydrogen structured intent pipeline
+    │   │   ├── geminiVoice.ts              # Gemini structured intent & Zod validation pipeline
+    │   │   ├── multiModel.ts               # Multi-model failover, cooldown & ListModels sync
     │   │   ├── supabase.ts                 # Supabase client pool & environment checker
     │   │   ├── supabaseDemo.ts             # Ephemeral demo user generator for live Supabase
     │   │   └── validation.ts               # Zod validation schemas for all inputs
@@ -277,7 +279,8 @@ dukaanmitra/
     │   │   ├── Layout.tsx                  # Sidebar navigation, top header, status pills
     │   │   ├── SalesView.tsx               # POS checkout, product catalog, cart & receipts
     │   │   ├── SettingsView.tsx            # Shop profile, theme toggle, API keys status
-    │   │   └── VoiceAssistantView.tsx      # Push-to-talk orb, speech transcript & audit log
+    │   │   ├── VoiceAssistantView.tsx      # Push-to-talk orb, speech transcript & audit log
+    │   │   └── animations.tsx              # Reusable Motion UI primitives & transitions
     │   ├── contexts/                       # React Context Providers
     │   │   └── AuthContext.tsx             # Auth state, session lifecycle & shop switching
     │   ├── lib/                            # Client-side utility functions
@@ -300,7 +303,9 @@ dukaanmitra/
     ├── tests/                              # Automated Test Suite (Native Node.js Test Runner)
     │   ├── api.integration.test.ts         # Full HTTP API route tests with live Express server
     │   ├── domainLogic.test.ts             # Unit tests for financial math, safety & restock
+    │   ├── multiModel.test.ts              # Unit tests for failover, 429 cooldown & 404 disable
     │   └── sqlValidation.test.ts           # DDL & SQL syntax static checks
+    ├── .github/workflows/ci.yml            # CI pipeline (lint, test, build)
     ├── .gitignore                          # Git exclusions (node_modules, dist, .env)
     ├── bun.lock                            # Bun lockfile
     ├── index.html                          # Single Page Application HTML root
@@ -324,7 +329,8 @@ dukaanmitra/
 * **`server/routes/api.ts`**: Houses 20+ REST endpoints covering authentication, shop profile, inventory, POS sales, digital Khata, expenses, analytics, and voice intent processing.
 * **`server/lib/dataService.ts`**: The central data access layer. Implements dynamic dispatch: if Supabase credentials exist, queries PostgreSQL; otherwise, reads and mutates the in-memory `demoStore.ts`.
 * **`server/lib/domainLogic.ts`**: Pure mathematical calculations. Contains integer-paise financial arithmetic to avoid floating-point drift, safety stock restocking algorithms, and the Voice Safety Gate logic.
-* **`server/lib/geminiVoice.ts`**: Connects to `@google/genai` targeting the `gemini-4-hydrogen` model. Enforces a strict JSON Schema returning only allowlisted intents and extracted entities.
+* **`server/lib/geminiVoice.ts`**: Connects to `@google/genai` via `multiModelManager` and enforces a strict Zod-validated JSON Schema returning only allowlisted intents and extracted entities.
+* **`server/lib/multiModel.ts`**: Manages Gemini model rotation (`gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.8-flash`), `429`/`503` cooldowns, `404` session disabling, and `ListModels` syncing.
 * **`server/lib/validation.ts`**: Zod validation schemas guarding every route against invalid input types, negative monetary amounts, negative stock, or SQL injection vectors.
 
 #### 2. Frontend Client Modules (`src/`)
@@ -680,8 +686,8 @@ Ensure you have the following installed on your development workstation:
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/your-username/dukaanmitra.git
-   cd dukaanmitra/DukaanMItra
+   git clone https://github.com/AMISH754/Store.git
+   cd Store
    ```
 
 2. **Install project dependencies**:
@@ -705,6 +711,8 @@ Ensure you have the following installed on your development workstation:
 | `PORT` | Local HTTP server port | Optional | `3000` |
 | `NODE_ENV` | Runtime environment (`development` \| `production`) | Optional | `development` |
 | `GEMINI_API_KEY` | Google AI Studio API key for voice intent parsing | **Required for Voice** | `AIzaSy...` |
+| `GEMINI_MODELS` | Comma-separated Gemini model IDs for failover | Optional | `gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.8-flash` |
+| `ENABLE_DEMO_MODE` | Allow `/api/auth/demo` in production (`true`/`false`) | Optional | `false` |
 | `SUPABASE_URL` | Supabase project URL | Optional *(Uses Demo Mode if empty)* | `https://xyzcompany.supabase.co` |
 | `SUPABASE_ANON_KEY` | Supabase public anonymous API key | Optional *(Uses Demo Mode if empty)* | `eyJhbGciOi...` |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase elevated key (for demo user provisioning) | Optional | `eyJhbGciOi...` |
@@ -742,21 +750,26 @@ npm run start
 DukaanMitra includes a comprehensive test suite built with Node.js's native test runner (`node:test`) and assertion library (`node:assert/strict`):
 
 ```bash
+npm run lint
 npm test
 ```
 
-#### What the Test Suite Validates:
+#### What the Test Suite Validates (20 Tests):
 1. **`domainLogic.test.ts`**:
    * Pure integer paise calculations for sales subtotals and discounts.
    * Duplicate item merging in POS carts.
-   * Voice Safety Gate authorization and confirmation thresholds.
+   * Voice Safety Gate authorization, fuzzy matching, and confirmation thresholds.
    * Restock quantity algorithms.
 2. **`api.integration.test.ts`**:
    * Spins up a real, ephemeral Express HTTP server on a random port.
    * Tests health checks, authentication rejections (401), invalid JSON payloads (400).
    * Validates idempotency headers and duplicate sale prevention.
    * Exercises product creation, POS checkout, Khata ledger entries, and expense tracking.
-3. **`sqlValidation.test.ts`**:
+3. **`multiModel.test.ts`**:
+   * `429` rate-limit failover and cooldown recovery.
+   * `404` session model disabling and immediate throw on non-transient errors.
+   * Clean `ALL_MODELS_UNAVAILABLE` error when all models fail.
+4. **`sqlValidation.test.ts`**:
    * Static analysis of SQL migration files to guarantee idempotent DDL, valid RLS policies, and trigger definitions.
 
 ---
