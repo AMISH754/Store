@@ -8,9 +8,14 @@ import {
   type ParsedVoiceIntent,
 } from './domainLogic.ts';
 import { AppError, dataService } from './dataService.ts';
-import { multiModelManager, type MultiModelPoolStatus } from './multiModel.ts';
+import {
+  getConfiguredGeminiApiKey,
+  isGeminiConfigured,
+  multiModelManager,
+  type MultiModelPoolStatus,
+} from './multiModel.ts';
 
-export { multiModelManager, type MultiModelPoolStatus };
+export { isGeminiConfigured, multiModelManager, type MultiModelPoolStatus };
 
 export async function probeVoiceModels(): Promise<MultiModelPoolStatus> {
   const ai = createGeminiClient();
@@ -36,12 +41,12 @@ const geminiParsedIntentSchema = z.object({
 });
 
 function createGeminiClient(): GoogleGenAI {
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+  const apiKey = getConfiguredGeminiApiKey();
+  if (!apiKey) {
     throw new AppError(
       503,
       'GEMINI_NOT_CONFIGURED',
-      'GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY in Settings > Secrets to enable AI voice intent parsing.',
+      'Gemini API key is not set (GEMINI_API_KEY). Add GEMINI_API_KEY to your .env or environment variables to enable AI voice intent parsing.',
     );
   }
 

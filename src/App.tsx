@@ -52,6 +52,7 @@ function DukaanMitraShell() {
   const {
     loading,
     backendMode,
+    health,
     isAuthenticated,
     isDemoMode,
     needsShopOnboarding,
@@ -62,6 +63,7 @@ function DukaanMitraShell() {
     refreshAccount,
     signOut,
   } = useAuth();
+  const geminiConfigured = health ? health.gemini_configured : null;
 
   const [publicScreen, setPublicScreen] = useState<'landing' | 'login' | 'signup'>('landing');
   const [demoLoading, setDemoLoading] = useState(false);
@@ -174,6 +176,7 @@ function DukaanMitraShell() {
                 initialPrompt={pendingVoicePrompt}
                 spokenResponsesEnabled={spokenResponses}
                 playbackSpeed={playbackSpeed}
+                geminiConfigured={geminiConfigured}
                 onDataMutated={handleDataMutated}
               />
             )}
@@ -214,6 +217,7 @@ function DukaanMitraShell() {
                 shop={shop}
                 profile={profile}
                 isDemoMode={isDemoMode}
+                geminiConfigured={geminiConfigured}
                 theme={theme}
                 onThemeChange={setTheme}
                 spokenResponses={spokenResponses}

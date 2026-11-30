@@ -8,6 +8,7 @@ interface SettingsViewProps {
   shop: Shop;
   profile: Profile | null;
   isDemoMode: boolean;
+  geminiConfigured?: boolean | null;
   theme: 'light' | 'dark';
   onThemeChange: (next: 'light' | 'dark') => void;
   spokenResponses: boolean;
@@ -23,6 +24,7 @@ export function SettingsView({
   shop,
   profile,
   isDemoMode,
+  geminiConfigured = null,
   theme,
   onThemeChange,
   spokenResponses,
@@ -296,12 +298,24 @@ export function SettingsView({
                   AI Multi-Model Shield
                 </h2>
               </div>
-              <span className="rounded-full bg-[#E9F5EE] px-2.5 py-0.5 text-xs font-bold text-[#1E7E5A] dark:bg-[#1E363B] dark:text-[#8EE0B9]">
-                {modelsStatus ? `${modelsStatus.healthy_models_count} / ${modelsStatus.total_models} Available` : 'Active'}
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                  geminiConfigured === false
+                    ? 'bg-[#FDF7EC] text-[#6E4208] dark:bg-[#2F2A1D] dark:text-[#F4C982]'
+                    : 'bg-[#E9F5EE] text-[#1E7E5A] dark:bg-[#1E363B] dark:text-[#8EE0B9]'
+                }`}
+              >
+                {geminiConfigured === false
+                  ? 'Key Not Set'
+                  : modelsStatus
+                    ? `${modelsStatus.healthy_models_count} / ${modelsStatus.total_models} Available`
+                    : 'Active'}
               </span>
             </div>
             <p className="mt-2 text-xs text-[#546E74] dark:text-[#9EC4B2]">
-              Distributes voice commands across Google Gemini models (Hydrogen, Flash 3.6, Neon, etc.) and auto-cascades upon 429 quota exhaustion to prevent rate-limit disruptions.
+              {geminiConfigured === false
+                ? 'GEMINI_API_KEY is not set. Add GEMINI_API_KEY in your environment or .env file to enable AI voice intent parsing.'
+                : 'Distributes voice commands across Google Gemini models (Hydrogen, Flash 3.6, Neon, etc.) and auto-cascades upon 429 quota exhaustion to prevent rate-limit disruptions.'}
             </p>
 
             {modelsStatus && (

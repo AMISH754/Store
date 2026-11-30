@@ -251,3 +251,35 @@ test('Expenses CRUD and Dashboard analytics endpoints return authoritative figur
   const del = await apiFetch(`/expenses/${expId}`, { method: 'DELETE' });
   assert.equal(del.status, 200);
 });
+
+test('Voice command and health endpoints handle missing or placeholder GEMINI_API_KEY cleanly', async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  try {
+    for (const val of ['', 'MY_GEMINI_API_KEY', 'YOUR_GEMINI_API_KEY']) {
+      if (val) {
+        process.env.GEMINI_API_KEY = val;
+      } else {
+        delete process.env.GEMINI_API_KEY;
+      }
+
+      const health = await apiFetch('/health', { token: null });
+      assert.equal(health.status, 200);
+      assert.equal(health.json.data?.gemini_configured, false);
+      assert.equal(health.json.data?.mode, 'demo');
+
+      const voiceRes = await apiFetch('/voice/command', {
+        method: 'POST',
+        body: { text: 'Aaj ki total sale batao', language: 'Hinglish' },
+      });
+      assert.equal(voiceRes.status, 503);
+      assert.equal(voiceRes.json.error?.code, 'GEMINI_NOT_CONFIGURED');
+      assert.match(voiceRes.json.error?.message || '', /not set/i);
+    }
+  } finally {
+    if (prevKey !== undefined) {
+      process.env.GEMINI_API_KEY = prevKey;
+    } else {
+      delete process.env.GEMINI_API_KEY;
+    }
+  }
+});

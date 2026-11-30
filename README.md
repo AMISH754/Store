@@ -792,33 +792,28 @@ DukaanMitra is configured for Vercel deployment out-of-the-box via `vercel.json`
 
 ---
 
-### Deploying to Docker / Cloud Run / VPS
+### Deploying with Docker & Docker Compose
 
-Create a `Dockerfile` in `DukaanMItra/`:
-```dockerfile
-FROM node:22-alpine AS builder
-WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
-RUN npm run build
+DukaanMitra includes a production `Dockerfile` and `docker-compose.yml` at the project root. You can start the entire app with a single command — **no `.env` file or secret API keys required** (it launches in Zero-Config Demo Mode automatically, and features requiring `GEMINI_API_KEY` clearly report when the key is not set):
 
-FROM node:22-alpine AS runner
-WORKDIR /app
-ENV NODE_ENV=production
-COPY package*.json ./
-RUN npm ci --omit=dev
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/server ./server
-COPY --from=builder /app/server.ts ./
-EXPOSE 3000
-CMD ["npx", "tsx", "server.ts"]
+```bash
+docker compose up --build
 ```
 
-Build and run:
+Then open [http://localhost:3000](http://localhost:3000).
+
+To customize environment variables (such as `GEMINI_API_KEY` for AI voice parsing or `SUPABASE_URL` / `SUPABASE_ANON_KEY` for PostgreSQL persistence), copy `.env.example` to `.env` before starting:
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+You can also build and run the image directly with Docker:
+
 ```bash
 docker build -t dukaanmitra .
-docker run -p 3000:3000 -e GEMINI_API_KEY="your-key" dukaanmitra
+docker run -p 3000:3000 -e ENABLE_DEMO_MODE=true dukaanmitra
 ```
 
 ---
