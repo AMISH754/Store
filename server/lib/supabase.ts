@@ -13,6 +13,7 @@ export function getSupabaseConfig() {
     !val ||
     val.includes('YOUR_PROJECT_REF') ||
     val.includes('YOUR_SUPABASE_ANON_KEY') ||
+    val.includes('YOUR_SUPABASE_SERVICE_ROLE_KEY') ||
     val === 'MY_SUPABASE_URL';
 
   const configured = !isPlaceholder(url) && !isPlaceholder(anonKey);

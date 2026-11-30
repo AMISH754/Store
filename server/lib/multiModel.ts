@@ -1,5 +1,21 @@
 import { AppError } from './dataService.ts';
 
+export function getConfiguredGeminiApiKey(): string {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (
+    !apiKey ||
+    apiKey === 'MY_GEMINI_API_KEY' ||
+    apiKey.toUpperCase().includes('YOUR_GEMINI_API_KEY')
+  ) {
+    return '';
+  }
+  return apiKey;
+}
+
+export function isGeminiConfigured(): boolean {
+  return Boolean(getConfiguredGeminiApiKey());
+}
+
 export interface GeminiModelConfig {
   id: string;
   display_name: string;
@@ -166,8 +182,8 @@ export class MultiModelManager {
    * so retired/unavailable models are marked 'unavailable' upfront.
    */
   async syncWithAvailableModels(force = false): Promise<void> {
-    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
-    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return;
+    const apiKey = getConfiguredGeminiApiKey();
+    if (!apiKey) return;
 
     const now = Date.now();
     if (!force && now - this.lastListSyncMs < 10 * 60_000) return;

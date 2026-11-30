@@ -21,7 +21,12 @@ import {
   voiceCommandSchema,
 } from '../lib/validation.ts';
 import { computeRestockOrderQty } from '../lib/domainLogic.ts';
-import { multiModelManager, probeVoiceModels, processVoiceCommand } from '../lib/geminiVoice.ts';
+import {
+  isGeminiConfigured,
+  multiModelManager,
+  probeVoiceModels,
+  processVoiceCommand,
+} from '../lib/geminiVoice.ts';
 
 type AsyncHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>;
 
@@ -51,9 +56,7 @@ export function createApiRouter(): Router {
     '/health',
     asyncHandler(async (req, res) => {
       const supabaseReady = isSupabaseConfigured();
-      const geminiReady = Boolean(
-        process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY',
-      );
+      const geminiReady = isGeminiConfigured();
       if (req.query.probe === '1' && geminiReady) {
         await probeVoiceModels().catch(() => {});
       }

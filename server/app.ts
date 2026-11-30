@@ -23,22 +23,28 @@ export function createExpressApp(): Express {
   const allowedOrigins = new Set(rawAllowed);
 
   app.use(
-    cors({
-      origin(origin, callback) {
-        // Same-origin or server-to-server requests without Origin header are allowed
-        if (!origin || allowedOrigins.has(origin)) {
-          callback(null, true);
-          return;
-        }
-        // Allow AI Studio & Vercel preview/production origins
-        if (origin.endsWith('.run.app') || origin.endsWith('.vercel.app')) {
-          callback(null, true);
-          return;
-        }
-        callback(new Error('Origin not allowed by CORS policy'));
-      },
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Idempotency-Key'],
+    cors((req, callback) => {
+      const origin = req.headers.origin;
+      const host = req.headers.host;
+      const isSameOrigin =
+        Boolean(origin && host) && (origin === `http://${host}` || origin === `https://${host}`);
+      const isAllowed =
+        !origin ||
+        isSameOrigin ||
+        allowedOrigins.has(origin) ||
+        origin.endsWith('.run.app') ||
+        origin.endsWith('.vercel.app');
+
+      if (isAllowed) {
+        callback(null, {
+          origin: true,
+          methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+          allowedHeaders: ['Content-Type', 'Authorization', 'X-Idempotency-Key'],
+        });
+        return;
+      }
+
+      callback(new Error('Origin not allowed by CORS policy'));
     }),
   );
 

@@ -22,6 +22,7 @@ interface VoiceAssistantViewProps {
   initialPrompt?: string;
   spokenResponsesEnabled: boolean;
   playbackSpeed: number;
+  geminiConfigured?: boolean | null;
   onDataMutated: () => void;
 }
 
@@ -51,6 +52,7 @@ export function VoiceAssistantView({
   initialPrompt,
   spokenResponsesEnabled,
   playbackSpeed,
+  geminiConfigured = null,
   onDataMutated,
 }: VoiceAssistantViewProps) {
   const [language, setLanguage] = useState<PreferredLanguage>(shop.preferred_language || 'Hinglish');
@@ -304,6 +306,23 @@ export function VoiceAssistantView({
         </div>
       </div>
 
+      {/* Gemini API Key Notice (when running without AI key) */}
+      {geminiConfigured === false && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-[#F0D39A] bg-[#FDF7EC] px-4 py-3 text-xs text-[#6E4208] dark:border-[#5D4822] dark:bg-[#2F2A1D] dark:text-[#F4C982]"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <span className="font-bold">Gemini API key not set:</span> Set{' '}
+            <code className="rounded bg-black/5 px-1 py-0.5 font-mono text-[11px] dark:bg-white/10">
+              GEMINI_API_KEY
+            </code>{' '}
+            in your environment or <code className="font-mono text-[11px]">.env</code> file to enable AI voice intent parsing. Sales, Inventory, Khata, Expenses, and Analytics work without any API key.
+          </div>
+        </div>
+      )}
+
       {/* Multi-Model Shield Status Banner */}
       {modelsStatus && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#DCE6E1] bg-[#F2F7F4] px-4 py-2.5 text-xs text-[#2A484E] dark:border-[#35565D] dark:bg-[#1E363B] dark:text-[#BCE3D0]">
@@ -311,7 +330,9 @@ export function VoiceAssistantView({
             <ShieldCheck className="h-4 w-4 text-[#1E7E5A] dark:text-[#8EE0B9]" />
             <span className="font-bold">Multi-Model Rate-Limit Shield:</span>
             <span>
-              {modelsStatus.healthy_models_count} of {modelsStatus.total_models} models available
+              {geminiConfigured === false
+                ? 'Key not set (GEMINI_API_KEY missing)'
+                : `${modelsStatus.healthy_models_count} of ${modelsStatus.total_models} models available`}
             </span>
           </div>
           <div className="flex items-center gap-1.5 overflow-x-auto text-[11px]">
