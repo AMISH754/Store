@@ -168,6 +168,32 @@
   animation: newRowFlash 1.2s cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
 }
 
+/* Primary CTA subtle transform-only shimmer sweep (~4s) */
+@keyframes ctaSweep {
+  0%, 72% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+.cta-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.cta-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.32), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+  animation: ctaSweep 4.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
+}
+
 /* -------------------------------------------------------------------------- */
 /* prefers-reduced-motion: Turn off or minimize all transitions and keyframes */
 /* -------------------------------------------------------------------------- */
@@ -185,7 +211,8 @@
   .waveform-bar,
   .animate-shake,
   .badge-pulse-3x,
-  .new-row-flash {
+  .new-row-flash,
+  .cta-shimmer::after {
     animation: none !important;
   }
 }

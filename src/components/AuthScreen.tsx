@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, Mic, Store } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { ArrowLeft, Eye, EyeOff, Loader2, Mic, Store } from 'lucide-react';
 import type { PreferredLanguage } from '../types/dukaan';
 import { useAuth } from '../contexts/AuthContext';
-import { FadeUp } from './animations';
+import { EASE_OUT, FadeUp } from './animations';
 
 interface AuthScreenProps {
   initialMode?: 'login' | 'signup';
@@ -10,6 +11,7 @@ interface AuthScreenProps {
 }
 
 export function AuthScreen({ initialMode = 'login', onBackToLanding }: AuthScreenProps) {
+  const reduced = useReducedMotion();
   const {
     backendMode,
     needsShopOnboarding,
@@ -166,7 +168,12 @@ export function AuthScreen({ initialMode = 'login', onBackToLanding }: AuthScree
 
       {/* Right Form Panel */}
       <div className="flex items-center justify-center bg-[#F9FAF8] p-6 sm:p-12 dark:bg-[#192D31]">
-        <div className="w-full max-w-md">
+        <motion.div
+          initial={reduced ? undefined : { opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: reduced ? 0.12 : 0.28, ease: EASE_OUT }}
+          className="w-full max-w-md"
+        >
           {needsShopOnboarding ? (
             <div>
               <div className="flex items-center gap-2 text-[#366E6A] dark:text-[#BCE3D0]">
@@ -304,12 +311,16 @@ export function AuthScreen({ initialMode = 'login', onBackToLanding }: AuthScree
               </p>
 
               {errorMsg && (
-                <div
+                <motion.div
+                  key={errorMsg}
                   role="alert"
+                  initial={reduced ? undefined : { opacity: 0, x: 0 }}
+                  animate={reduced ? { opacity: 1 } : { opacity: 1, x: [0, -6, 6, -4, 4, 0] }}
+                  transition={{ duration: 0.3, ease: EASE_OUT }}
                   className="mt-4 rounded-lg border border-[#F2C6C2] bg-[#FDECEB] px-4 py-3 text-sm text-[#A62B1E]"
                 >
                   {errorMsg}
-                </div>
+                </motion.div>
               )}
 
               {infoMsg && (
@@ -318,7 +329,16 @@ export function AuthScreen({ initialMode = 'login', onBackToLanding }: AuthScree
                 </div>
               )}
 
-              <form onSubmit={handleAuthSubmit} className="mt-6 space-y-4">
+              <AnimatePresence mode="wait">
+                <motion.form
+                  key={mode}
+                  onSubmit={handleAuthSubmit}
+                  initial={reduced ? { opacity: 0 } : { opacity: 0, x: mode === 'signup' ? 12 : -12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={reduced ? { opacity: 0 } : { opacity: 0, x: mode === 'signup' ? -12 : 12 }}
+                  transition={{ duration: 0.15, ease: EASE_OUT }}
+                  className="mt-6 space-y-4"
+                >
                 {mode === 'signup' && (
                   <>
                     <div>
@@ -408,15 +428,17 @@ export function AuthScreen({ initialMode = 'login', onBackToLanding }: AuthScree
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-lg bg-[#2A484E] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1E353A] disabled:opacity-60 cursor-pointer dark:bg-[#BCE3D0] dark:text-[#192D31]"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#2A484E] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1E353A] disabled:opacity-60 cursor-pointer dark:bg-[#BCE3D0] dark:text-[#192D31]"
                 >
+                  {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                   {submitting
                     ? 'Please wait...'
                     : mode === 'login'
                       ? 'Login'
                       : 'Create Account'}
                 </button>
-              </form>
+              </motion.form>
+              </AnimatePresence>
 
               {backendMode === 'supabase' && (
                 <button
@@ -464,7 +486,7 @@ export function AuthScreen({ initialMode = 'login', onBackToLanding }: AuthScree
               </p>
             </div>
           )}
-        </div>
+        </motion.div>
       </div>
     </div>
   );

@@ -182,7 +182,7 @@ export function PageTransition({ children, className }: PageTransitionProps) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.3, ease: EASE_OUT }}
+      transition={{ duration: 0.25, ease: EASE_OUT }}
       className={className}
     >
       {children}
@@ -378,7 +378,7 @@ export function Toast({ message, type = 'success', onDismiss }: ToastProps) {
     return (
       <div
         role="status"
-        className={`fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg lg:bottom-6 ${palette}`}
+        className={`fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg lg:top-auto lg:left-auto lg:right-6 lg:bottom-6 lg:translate-x-0 ${palette}`}
       >
         {message}
       </div>
@@ -388,11 +388,11 @@ export function Toast({ message, type = 'success', onDismiss }: ToastProps) {
   return (
     <motion.div
       role="status"
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 8 }}
       transition={{ duration: 0.22, ease: EASE_OUT }}
-      className={`fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg lg:bottom-6 ${palette}`}
+      className={`fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg lg:top-auto lg:left-auto lg:right-6 lg:bottom-6 lg:translate-x-0 ${palette}`}
     >
       {message}
     </motion.div>

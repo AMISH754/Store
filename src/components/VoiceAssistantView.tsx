@@ -15,7 +15,7 @@ import {
 import type { MultiModelPoolStatus, PreferredLanguage, Shop, VoiceCommandRecord } from '../types/dukaan';
 import { api, generateIdempotencyKey } from '../lib/api';
 import { formatDateTime } from '../lib/format';
-import { EASE_OUT, PressableButton, TypewriterText } from './animations';
+import { EASE_OUT, ModalDialog, ModalOverlay, PressableButton, TypewriterText } from './animations';
 
 interface VoiceAssistantViewProps {
   shop: Shop;
@@ -535,15 +535,28 @@ export function VoiceAssistantView({
               You said
             </div>
             <div className="mt-1 text-base font-semibold text-[#1A3338] dark:text-[#DDEFE3]">
-              {lastSpoken}
+              {lastSpoken === '—' ? '—' : <TypewriterText key={lastSpoken} text={lastSpoken} speedMs={12} />}
             </div>
           </div>
 
           {/* DUKAANMITRA reply card (hidden when error box is shown so error isn't duplicated) */}
           {!errorMsg && (
-            <div className="mt-3 w-full rounded-xl bg-[#2A484E] p-4 text-white">
+            <motion.div
+              key={assistantReply}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: EASE_OUT }}
+              className="mt-3 w-full rounded-xl bg-[#2A484E] p-4 text-white"
+            >
               <div className="flex items-center justify-between">
-                <div className="text-[11px] font-semibold text-[#BCE3D0]">DukaanMitra</div>
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#BCE3D0]">
+                  {pendingConfirm ? (
+                    <AlertCircle className="h-3.5 w-3.5 text-[#F4C982]" />
+                  ) : justSucceeded ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#8EE0B9]" />
+                  ) : null}
+                  DukaanMitra
+                </div>
                 {lastExecutionMeta?.model_display_name && (
                   <div className="flex items-center gap-1.5 text-[10px]">
                     {lastExecutionMeta.fallback_occurred ? (
@@ -590,7 +603,7 @@ export function VoiceAssistantView({
                   </PressableButton>
                 </div>
               )}
-            </div>
+            </motion.div>
           )}
 
           {errorMsg && (
@@ -732,10 +745,11 @@ export function VoiceAssistantView({
 
                 return (
                   <motion.div
+                    layout={!reduced}
                     key={item.id}
-                    initial={reduced ? undefined : { opacity: 0, y: 10 }}
-                    animate={reduced ? undefined : { opacity: 1, y: 0 }}
-                    transition={{ duration: 0.28, ease: EASE_OUT }}
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.25, ease: EASE_OUT }}
                     className="space-y-2"
                   >
                     <div className="ml-auto max-w-[85%] break-words rounded-xl bg-[#E3F3E9] px-3.5 py-2 text-xs font-medium text-[#1A3338] dark:bg-[#2F535A] dark:text-[#DDEFE3]">
@@ -785,6 +799,59 @@ export function VoiceAssistantView({
           </div>
         </section>
       </div>
+
+      {/* Deliberate High-Value Command Confirmation Modal */}
+      <AnimatePresence>
+        {pendingConfirm && (
+          <ModalOverlay
+            onClick={() => {
+              if (!isProcessing) {
+                setPendingConfirm(null);
+                setAssistantReply('Action cancelled. Koi change nahi kiya gaya.');
+              }
+            }}
+          >
+            <ModalDialog className="w-full max-w-md rounded-2xl border border-[#DCE6E1] bg-white p-6 shadow-xl dark:border-[#35565D] dark:bg-[#233E44]">
+              <div className="flex items-center gap-2.5 text-[#A15C07] dark:text-[#F4C982]">
+                <AlertCircle className="h-5 w-5 shrink-0" />
+                <h3 className="text-base font-bold text-[#1A3338] dark:text-[#DDEFE3]">
+                  Confirm High-Value Action
+                </h3>
+              </div>
+              <p className="mt-3 text-sm leading-relaxed text-[#374F54] dark:text-[#CDE8DA]">
+                {pendingConfirm.prompt}
+              </p>
+              <div className="mt-5 flex flex-wrap justify-end gap-2.5">
+                <PressableButton
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={() => {
+                    setPendingConfirm(null);
+                    setAssistantReply('Action cancelled. Koi change nahi kiya gaya.');
+                  }}
+                  className="rounded-lg border border-[#DCE6E1] bg-white px-4 py-2 text-xs font-semibold text-[#374F54] hover:bg-[#F2F7F4] cursor-pointer dark:border-[#35565D] dark:bg-[#1B3136] dark:text-[#DDEFE3]"
+                >
+                  Cancel
+                </PressableButton>
+                <PressableButton
+                  type="button"
+                  disabled={isProcessing}
+                  onClick={() =>
+                    executeCommand(pendingConfirm.text, {
+                      confirmed: true,
+                      idempotencyKey: pendingConfirm.idempotencyKey,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#2A484E] px-4 py-2 text-xs font-bold text-white hover:bg-[#377375] disabled:opacity-60 cursor-pointer dark:bg-[#A8D8CD] dark:text-[#192D31]"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  {isProcessing ? 'Executing...' : 'Confirm & Execute'}
+                </PressableButton>
+              </div>
+            </ModalDialog>
+          </ModalOverlay>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

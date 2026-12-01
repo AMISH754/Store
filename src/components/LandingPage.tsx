@@ -18,6 +18,7 @@ import {
   ScrollReveal,
   StaggerContainer,
   StaggerItem,
+  TypewriterText,
 } from './animations';
 
 interface LandingPageProps {
@@ -86,6 +87,14 @@ export function LandingPage({
   const reduced = useReducedMotion();
   const [loopIndex, setLoopIndex] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 20);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     if (reduced) return;
@@ -100,7 +109,16 @@ export function LandingPage({
   return (
     <div className="min-h-screen bg-[#FCFBF9] text-[#1A2E33] dark:bg-[#192D31] dark:text-[#DDEFE3]">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[#E6ECE9] bg-[#FCFBF9]/95 backdrop-blur-sm dark:border-[#35565D] dark:bg-[#192D31]/95">
+      <motion.header
+        initial={reduced ? undefined : { opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: EASE_OUT }}
+        className={`sticky top-0 z-30 border-b transition-all duration-200 ${
+          scrolled
+            ? 'border-[#DCE6E1] bg-[#FCFBF9]/95 shadow-sm backdrop-blur-sm dark:border-[#35565D] dark:bg-[#192D31]/95'
+            : 'border-transparent bg-[#FCFBF9]/80 dark:bg-[#192D31]/80'
+        }`}
+      >
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6">
           <a
             href="#top"
@@ -145,7 +163,7 @@ export function LandingPage({
             </PressableButton>
           </div>
         </div>
-      </header>
+      </motion.header>
 
       {/* Hero Split */}
       <section
@@ -267,7 +285,7 @@ export function LandingPage({
                       {activeStep.status}
                     </div>
                     <div className="truncate text-sm font-semibold text-white">
-                      {activeStep.voiceText}
+                      <TypewriterText key={activeStep.voiceText} text={activeStep.voiceText} speedMs={24} />
                     </div>
                   </div>
                 </div>
@@ -279,10 +297,16 @@ export function LandingPage({
                   <span className="waveform-bar h-3.5 w-1 rounded-full bg-[#A8D8CD]" style={{ animationDelay: '0.2s' }} />
                 </div>
               </div>
-              <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/15 pt-2 text-xs font-medium text-[#DDEFE3]">
+              <motion.div
+                key={activeStep.replyText}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25, delay: reduced ? 0 : 0.35, ease: EASE_OUT }}
+                className="mt-2.5 flex items-center gap-1.5 border-t border-white/15 pt-2 text-xs font-medium text-[#DDEFE3]"
+              >
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#A8D8CD]" />
                 <span>{activeStep.replyText}</span>
-              </div>
+              </motion.div>
             </div>
 
             {/* Unified Font Numbers (tabular-nums, same font family) */}
@@ -576,6 +600,7 @@ export function LandingPage({
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
                     aria-expanded={isOpen}
+                    aria-controls={`faq-panel-${idx}`}
                     className="flex min-h-[48px] w-full items-center justify-between gap-4 px-5 py-3.5 text-left text-sm font-bold text-[#1A2E33] cursor-pointer dark:text-[#DDEFE3]"
                   >
                     <span>{item.q}</span>
@@ -588,13 +613,21 @@ export function LandingPage({
                   <AnimatePresence initial={false}>
                     {isOpen && (
                       <motion.div
-                        initial={reduced ? undefined : { opacity: 0, y: -4 }}
-                        animate={reduced ? undefined : { opacity: 1, y: 0 }}
-                        exit={reduced ? undefined : { opacity: 0 }}
-                        transition={{ duration: 0.2, ease: EASE_OUT }}
-                        className="border-t border-[#EEF3F0] px-5 pb-4 pt-3 text-sm leading-relaxed text-[#374F54] dark:border-[#35565D] dark:text-[#CDE8DA]"
+                        id={`faq-panel-${idx}`}
+                        initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                        animate={reduced ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
+                        exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
+                        transition={{ duration: 0.22, ease: EASE_OUT }}
+                        className="overflow-hidden"
                       >
-                        {item.a}
+                        <motion.div
+                          initial={reduced ? undefined : { opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          transition={{ duration: 0.18, delay: reduced ? 0 : 0.1, ease: EASE_OUT }}
+                          className="border-t border-[#EEF3F0] px-5 pb-4 pt-3 text-sm leading-relaxed text-[#374F54] dark:border-[#35565D] dark:text-[#CDE8DA]"
+                        >
+                          {item.a}
+                        </motion.div>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -619,7 +652,7 @@ export function LandingPage({
               type="button"
               onClick={onTryDemo}
               disabled={demoLoading}
-              className="mt-6 min-h-[46px] rounded-lg bg-[#A8D8CD] px-6 py-3 text-sm font-bold text-[#1A2E33] transition-colors duration-150 hover:bg-[#DDEFE3] cursor-pointer"
+              className="cta-shimmer mt-6 min-h-[46px] rounded-lg bg-[#A8D8CD] px-6 py-3 text-sm font-bold text-[#1A2E33] transition-colors duration-150 hover:bg-[#DDEFE3] cursor-pointer"
             >
               {demoLoading ? 'Demo khul raha hai...' : 'Try Demo (Free)'}
             </PressableButton>

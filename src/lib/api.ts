@@ -49,6 +49,7 @@ async function request<T>(
     body?: unknown;
     idempotencyKey?: string;
     tokenOverride?: string | null;
+    timeoutMs?: number;
   } = {},
 ): Promise<T> {
   const token = options.tokenOverride !== undefined ? options.tokenOverride : activeAccessToken;
@@ -62,11 +63,31 @@ async function request<T>(
     headers['X-Idempotency-Key'] = options.idempotencyKey;
   }
 
-  const res = await fetch(`${API_BASE}/api${path}`, {
-    method: options.method || 'GET',
-    headers,
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
+  const controller = new AbortController();
+  const timer = options.timeoutMs
+    ? window.setTimeout(() => controller.abort(), options.timeoutMs)
+    : null;
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api${path}`, {
+      method: options.method || 'GET',
+      headers,
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiClientError(
+        408,
+        'REQUEST_TIMEOUT',
+        'Request me zyada time lag raha hai. Kripya dobara try karo.',
+      );
+    }
+    throw err;
+  } finally {
+    if (timer) window.clearTimeout(timer);
+  }
 
   const json = (await res.json().catch(() => null)) as
     | { success: boolean; data?: T; error?: { code?: string; message?: string } }
@@ -256,5 +277,6 @@ export const api = {
       method: 'POST',
       body: payload,
       idempotencyKey: idempotencyKey || generateIdempotencyKey('voice'),
+      timeoutMs: 20_000,
     }),
 };
