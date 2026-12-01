@@ -276,7 +276,7 @@ export function DashboardView({
         ].map((kpi) => (
           <StaggerItem
             key={kpi.label}
-            className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]"
+            className="animated-card rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]"
           >
             <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">
               {kpi.label}

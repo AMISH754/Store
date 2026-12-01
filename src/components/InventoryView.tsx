@@ -286,25 +286,25 @@ export function InventoryView({
 
       {/* KPI Strip */}
       <StaggerContainer staggerDelay={0.06} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        <StaggerItem className="animated-card rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Total Products</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
             {loading && products.length === 0 ? <Skeleton className="h-7 w-16" /> : <CountUp end={stats.totalProducts} />}
           </div>
         </StaggerItem>
-        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        <StaggerItem className="animated-card rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Total Stock Units</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
             {loading && products.length === 0 ? <Skeleton className="h-7 w-20" /> : <CountUp end={stats.totalUnits} />}
           </div>
         </StaggerItem>
-        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        <StaggerItem className="animated-card rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Low / Out of Stock</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#A15C07] dark:text-[#F4C982]">
             {loading && products.length === 0 ? <Skeleton className="h-7 w-12" /> : <CountUp end={stats.lowOrOut} />}
           </div>
         </StaggerItem>
-        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        <StaggerItem className="animated-card rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">Est. Inventory Value</div>
           <div className="mt-1.5 font-mono-num text-2xl font-bold text-[#1A3338] dark:text-[#DDEFE3]">
             {loading && products.length === 0 ? (

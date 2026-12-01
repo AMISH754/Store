@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   ArrowRight,
   BarChart3,
@@ -10,11 +10,22 @@ import {
   Package,
   ShoppingCart,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  AnimatePresence,
+  motion,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from 'motion/react';
+import {
+  AnimatedCard,
   CountUp,
   EASE_OUT,
   PressableButton,
+  Reveal,
+  RevealGroup,
+  ScrollProgressBar,
   ScrollReveal,
   StaggerContainer,
   StaggerItem,
@@ -88,13 +99,50 @@ export function LandingPage({
   const [loopIndex, setLoopIndex] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [scrolled, setScrolled] = useState(false);
+  const [navHidden, setNavHidden] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
+  );
+
+  const howItWorksRef = useRef<HTMLDivElement | null>(null);
+  const spotRafRef = useRef<number | null>(null);
+  const { scrollY } = useScroll();
+  const { scrollYProgress: howProgress } = useScroll({
+    target: howItWorksRef,
+    offset: ['start 0.85', 'end 0.55'],
+  });
+  const heroParallaxY = useTransform(scrollY, [0, 500], [0, isDesktop && !reduced ? 36 : 0]);
+
+  useMotionValueEvent(scrollY, 'change', (latest) => {
+    const prev = scrollY.getPrevious() ?? 0;
+    setScrolled(latest > 20);
+    if (isDesktop && !reduced && latest > 120 && latest - prev > 12) {
+      setNavHidden(true);
+    } else if (latest < prev - 4 || latest <= 80) {
+      setNavHidden(false);
+    }
+  });
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    const mq = window.matchMedia('(min-width: 768px)');
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
   }, []);
+
+  const handleSpotlightMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (reduced || e.pointerType !== 'mouse') return;
+    const target = e.currentTarget;
+    const rect = target.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if (spotRafRef.current) cancelAnimationFrame(spotRafRef.current);
+    spotRafRef.current = requestAnimationFrame(() => {
+      target.style.setProperty('--spot-x', `${x}px`);
+      target.style.setProperty('--spot-y', `${y}px`);
+    });
+  };
 
   useEffect(() => {
     if (reduced) return;
@@ -108,14 +156,15 @@ export function LandingPage({
 
   return (
     <div className="min-h-screen bg-[#FCFBF9] text-[#1A2E33] dark:bg-[#192D31] dark:text-[#DDEFE3]">
+      <ScrollProgressBar />
       {/* Top Bar */}
       <motion.header
         initial={reduced ? undefined : { opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, ease: EASE_OUT }}
-        className={`sticky top-0 z-30 border-b transition-all duration-200 ${
+        animate={{ opacity: 1, y: navHidden ? -76 : 0 }}
+        transition={{ duration: 0.2, ease: EASE_OUT }}
+        className={`sticky top-0 z-30 border-b transition-colors duration-200 ${
           scrolled
-            ? 'border-[#DCE6E1] bg-[#FCFBF9]/95 shadow-sm backdrop-blur-sm dark:border-[#35565D] dark:bg-[#192D31]/95'
+            ? 'border-[#DCE6E1] bg-white/90 shadow-sm backdrop-blur-sm dark:border-[#35565D] dark:bg-[#192D31]/90'
             : 'border-transparent bg-[#FCFBF9]/80 dark:bg-[#192D31]/80'
         }`}
       >
@@ -236,14 +285,15 @@ export function LandingPage({
 
         {/* Right Interactive Voice & Kirana Counter Preview Card */}
         <motion.div
-          initial={reduced ? undefined : { opacity: 0, y: 12 }}
-          animate={reduced ? undefined : { opacity: 1, y: 0 }}
+          initial={reduced ? undefined : { opacity: 0, scale: 0.96, y: 12 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.45, delay: 0.16, ease: EASE_OUT }}
+          style={{ y: heroParallaxY }}
           className="mt-8 lg:col-span-6 lg:mt-0"
         >
           <motion.div
-            animate={reduced ? undefined : { y: [0, -4, 0] }}
-            transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
+            animate={reduced ? undefined : { y: [0, -6, 0] }}
+            transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
             className="rounded-2xl border border-[#DCE6E1] bg-white p-5 shadow-sm sm:p-6 dark:border-[#35565D] dark:bg-[#233E44]"
           >
             {/* Shop Header + Simple Kirana Counter SVG */}
@@ -380,7 +430,7 @@ export function LandingPage({
             Dukaan chalane me sabse zyada time hisaab me jaata hai
           </h2>
 
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <RevealGroup className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 problem: 'Stock haath se ginna padta hai',
@@ -399,11 +449,12 @@ export function LandingPage({
                 solution: 'Simple charts aur insights se turant samajh aata hai',
               },
             ].map((card) => (
-              <div
+              <AnimatedCard
                 key={card.problem}
-                className="overflow-hidden rounded-xl border border-[#E6ECE9] bg-white dark:border-[#35565D] dark:bg-[#233E44]"
+                interactive
+                className="group overflow-hidden rounded-xl border border-[#E6ECE9] bg-white shadow-xs dark:border-[#35565D] dark:bg-[#233E44]"
               >
-                <div className="bg-[#FCECE6] px-4 py-3.5 dark:bg-[#3F2A27]">
+                <div className="bg-[#FCECE6] px-4 py-3.5 transition-opacity duration-200 group-hover:opacity-75 dark:bg-[#3F2A27]">
                   <div className="text-[11px] font-bold text-[#8E3524] dark:text-[#F4B4A4]">
                     Problem
                   </div>
@@ -411,28 +462,28 @@ export function LandingPage({
                     {card.problem}
                   </p>
                 </div>
-                <div className="bg-[#DDEFE3] px-4 py-4 dark:bg-[#233E44]">
+                <div className="bg-[#DDEFE3] px-4 py-4 transition-colors duration-200 group-hover:bg-[#CEEAD7] dark:bg-[#233E44] dark:group-hover:bg-[#294950]">
                   <div className="text-[11px] font-bold text-[#2A484E] dark:text-[#A8D8CD]">
                     DukaanMitra
                   </div>
                   <p className="mt-1 text-sm text-[#1A2E33] dark:text-[#DDEFE3]">{card.solution}</p>
                 </div>
-              </div>
+              </AnimatedCard>
             ))}
-          </div>
+          </RevealGroup>
         </section>
       </ScrollReveal>
 
       {/* Dark Teal Features Section (Zero Developer Jargon) */}
       <ScrollReveal>
-        <section id="features" className="bg-[#2A484E] py-16 text-white">
+        <section id="features" className="scroll-mt-20 bg-[#2A484E] py-16 text-white">
           <div className="mx-auto max-w-6xl px-5 sm:px-6">
             <p className="text-xs font-bold text-[#A8D8CD]">Features</p>
             <h2 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
               Ek app, poori dukaan
             </h2>
 
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <RevealGroup className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[
                 {
                   icon: Mic,
@@ -467,46 +518,38 @@ export function LandingPage({
               ].map((feat) => {
                 const Icon = feat.icon;
                 return (
-                  <motion.div
+                  <AnimatedCard
                     key={feat.title}
-                    whileHover={
-                      reduced
-                        ? undefined
-                        : { y: -4, boxShadow: '0 10px 24px rgba(16, 30, 34, 0.25)' }
-                    }
-                    transition={{ duration: 0.2, ease: EASE_OUT }}
-                    className="rounded-xl border border-white/10 bg-[#32545B] p-5"
+                    interactive
+                    onPointerMove={handleSpotlightMove}
+                    className="spotlight-card rounded-xl border border-white/10 bg-[#32545B] p-5"
                   >
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#A8D8CD]/20 text-[#A8D8CD]">
+                    <span className="animated-card-icon flex h-9 w-9 items-center justify-center rounded-lg bg-[#A8D8CD]/20 text-[#A8D8CD]">
                       <Icon className="h-4 w-4" />
                     </span>
                     <h3 className="mt-4 text-base font-semibold text-white">{feat.title}</h3>
                     <p className="mt-1.5 text-sm leading-relaxed text-[#DDEFE3]">{feat.desc}</p>
-                  </motion.div>
+                  </AnimatedCard>
                 );
               })}
-            </div>
+            </RevealGroup>
           </div>
         </section>
       </ScrollReveal>
 
       {/* How it works */}
       <ScrollReveal>
-        <section id="how-it-works" className="mx-auto max-w-6xl px-5 py-16 sm:px-6">
+        <section id="how-it-works" className="scroll-mt-20 mx-auto max-w-6xl px-5 py-16 sm:px-6">
           <p className="text-xs font-bold text-[#2A484E] dark:text-[#A8D8CD]">How it works</p>
           <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#1A2E33] sm:text-3xl dark:text-[#DDEFE3]">
             Teen simple steps
           </h2>
 
-          <div className="relative mt-8 grid gap-5 md:grid-cols-3">
+          <div ref={howItWorksRef} className="relative mt-8 grid gap-5 md:grid-cols-3">
             <motion.div
               aria-hidden="true"
-              initial={reduced ? undefined : { scaleX: 0 }}
-              whileInView={reduced ? undefined : { scaleX: 1 }}
-              viewport={{ once: true, amount: 0.4 }}
-              transition={{ duration: 0.65, delay: 0.15, ease: EASE_OUT }}
-              style={{ originX: 0 }}
-              className="pointer-events-none absolute left-10 right-10 top-10 hidden h-[2px] bg-[#A8D8CD]/60 md:block dark:bg-[#377375]/60"
+              style={{ scaleX: reduced ? 1 : howProgress, originX: 0 }}
+              className="pointer-events-none absolute left-10 right-10 top-10 hidden h-[2px] bg-[#377375] md:block dark:bg-[#A8D8CD]/70"
             />
             {[
               {
@@ -580,7 +623,7 @@ export function LandingPage({
 
       {/* FAQ Section */}
       <ScrollReveal>
-        <section id="faq" className="mx-auto max-w-4xl px-5 py-16 sm:px-6">
+        <section id="faq" className="scroll-mt-20 mx-auto max-w-4xl px-5 py-16 sm:px-6">
           <div className="text-center">
             <p className="text-xs font-bold text-[#2A484E] dark:text-[#A8D8CD]">Aam Sawaal (FAQ)</p>
             <h2 className="mt-2 text-2xl font-bold tracking-tight text-[#1A2E33] sm:text-3xl dark:text-[#DDEFE3]">
@@ -592,8 +635,9 @@ export function LandingPage({
             {FAQ_ITEMS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div
+                <Reveal
                   key={item.q}
+                  delay={Math.min(idx, 5) * 0.05}
                   className="rounded-xl border border-[#DCE6E1] bg-white dark:border-[#35565D] dark:bg-[#233E44]"
                 >
                   <button
@@ -631,7 +675,7 @@ export function LandingPage({
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </div>
+                </Reveal>
               );
             })}
           </div>

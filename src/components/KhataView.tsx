@@ -198,7 +198,7 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
 
       {/* KPI Strip */}
       <StaggerContainer staggerDelay={0.06} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        <StaggerItem className="animated-card rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">
             Total Outstanding
           </div>
@@ -210,7 +210,7 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
             )}
           </div>
         </StaggerItem>
-        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        <StaggerItem className="animated-card rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">
             Customers with balance
           </div>
@@ -218,7 +218,7 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
             {loading && customers.length === 0 ? <Skeleton className="h-7 w-14" /> : <CountUp end={summary.customers_with_balance} />}
           </div>
         </StaggerItem>
-        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        <StaggerItem className="animated-card rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">
             Total credit given
           </div>
@@ -230,7 +230,7 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
             )}
           </div>
         </StaggerItem>
-        <StaggerItem className="rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
+        <StaggerItem className="animated-card rounded-xl border border-[#E6ECE9] bg-white p-4 dark:border-[#35565D] dark:bg-[#233E44]">
           <div className="text-xs font-medium text-[#5A747A] dark:text-[#9EC4B2]">
             Payments received
           </div>
@@ -363,12 +363,26 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
 
         {/* Right Customer Detail & Immutable History */}
         <section className="rounded-2xl border border-[#E6ECE9] bg-white p-5 lg:col-span-6 dark:border-[#35565D] dark:bg-[#233E44]">
-          {!selectedCustomer ? (
-            <div className="py-16 text-center text-sm text-[#607A80]">
-              Select a customer to view their Digital Khata ledger.
-            </div>
-          ) : (
-            <div>
+          <AnimatePresence mode="wait">
+            {!selectedCustomer ? (
+              <motion.div
+                key="empty"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15, ease: EASE_OUT }}
+                className="py-16 text-center text-sm text-[#607A80]"
+              >
+                Select a customer to view their Digital Khata ledger.
+              </motion.div>
+            ) : (
+              <motion.div
+                key={selectedCustomer.id}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18, ease: EASE_OUT }}
+              >
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#366E6A] text-sm font-bold text-white">
@@ -595,8 +609,9 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
                   </table>
                 </div>
               </div>
-            </div>
-          )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </section>
       </div>
 

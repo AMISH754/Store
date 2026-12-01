@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion, type HTMLMotionProps } from 'motion/react';
+import {
+  motion,
+  useInView,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  type HTMLMotionProps,
+} from 'motion/react';
 
 /**
  * Shared easing curve: cubic-bezier(0.22, 1, 0.36, 1) — fast start, smooth settle, zero bounce.
@@ -123,8 +130,67 @@ export function StaggerItem({
 }
 
 /* -------------------------------------------------------------------------- */
-/* ScrollReveal                                                               */
+/* Reveal & ScrollReveal                                                      */
 /* -------------------------------------------------------------------------- */
+
+interface RevealProps extends HTMLMotionProps<'div'> {
+  direction?: 'up' | 'left' | 'right' | 'none';
+  delay?: number;
+  duration?: number;
+  distance?: number;
+  once?: boolean;
+  children: React.ReactNode;
+}
+
+export function Reveal({
+  direction = 'up',
+  delay = 0,
+  duration = 0.45,
+  distance = 16,
+  once = true,
+  children,
+  className,
+  ...rest
+}: RevealProps) {
+  const reduced = useReducedMotion();
+
+  if (reduced) {
+    return (
+      <motion.div
+        initial={{ opacity: 0 }}
+        whileInView={{ opacity: 1 }}
+        viewport={{ once: true, amount: 0.15 }}
+        transition={{ duration: 0.14 }}
+        className={className}
+        {...rest}
+      >
+        {children}
+      </motion.div>
+    );
+  }
+
+  const offset =
+    direction === 'up'
+      ? { y: distance, x: 0 }
+      : direction === 'left'
+        ? { x: distance, y: 0 }
+        : direction === 'right'
+          ? { x: -distance, y: 0 }
+          : { x: 0, y: 0 };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, ...offset }}
+      whileInView={{ opacity: 1, x: 0, y: 0 }}
+      viewport={{ once, amount: 0.2, margin: '0px 0px -60px 0px' }}
+      transition={{ duration, delay, ease: EASE_OUT }}
+      className={className}
+      {...rest}
+    >
+      {children}
+    </motion.div>
+  );
+}
 
 interface ScrollRevealProps extends HTMLMotionProps<'div'> {
   delay?: number;
@@ -135,25 +201,103 @@ interface ScrollRevealProps extends HTMLMotionProps<'div'> {
 
 export function ScrollReveal({
   delay = 0,
-  duration = 0.4,
-  yOffset = 12,
+  duration = 0.45,
+  yOffset = 16,
   children,
   className,
   ...rest
 }: ScrollRevealProps) {
-  const reduced = useReducedMotion();
+  return (
+    <Reveal delay={delay} duration={duration} distance={yOffset} className={className} {...rest}>
+      {children}
+    </Reveal>
+  );
+}
 
-  if (reduced) {
-    return <div className={className}>{children}</div>;
-  }
+/* -------------------------------------------------------------------------- */
+/* RevealGroup & RevealItem (60ms stagger, capped at first 8 items)           */
+/* -------------------------------------------------------------------------- */
+
+interface RevealGroupProps {
+  children: React.ReactNode;
+  className?: string;
+  staggerMs?: number;
+}
+
+export function RevealGroup({ children, className, staggerMs = 60 }: RevealGroupProps) {
+  const items = React.Children.toArray(children);
+  return (
+    <div className={className}>
+      {items.map((child, idx) => {
+        if (!React.isValidElement(child)) return child;
+        const delay = Math.min(idx, 7) * (staggerMs / 1000);
+        return (
+          <RevealItem key={child.key ?? idx} delay={delay}>
+            {child}
+          </RevealItem>
+        );
+      })}
+    </div>
+  );
+}
+
+interface RevealItemProps {
+  delay?: number;
+  children: React.ReactNode;
+  className?: string;
+}
+
+export function RevealItem({ delay = 0, children, className }: RevealItemProps) {
+  return (
+    <Reveal direction="up" delay={delay} duration={0.42} distance={16} className={className}>
+      {children}
+    </Reveal>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* ScrollProgressBar                                                          */
+/* -------------------------------------------------------------------------- */
+
+export function ScrollProgressBar() {
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 30 });
+
+  if (reduced) return null;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: yOffset }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration, delay, ease: EASE_OUT }}
-      className={className}
+      aria-hidden="true"
+      style={{ scaleX, transformOrigin: 'left' }}
+      className="fixed top-0 left-0 right-0 z-50 h-0.5 bg-[#377375] pointer-events-none"
+    />
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* AnimatedCard                                                               */
+/* -------------------------------------------------------------------------- */
+
+interface AnimatedCardProps extends HTMLMotionProps<'div'> {
+  children: React.ReactNode;
+  interactive?: boolean;
+}
+
+export function AnimatedCard({
+  children,
+  className = '',
+  interactive = false,
+  ...rest
+}: AnimatedCardProps) {
+  const reduced = useReducedMotion();
+
+  return (
+    <motion.div
+      whileTap={reduced ? undefined : { scale: 0.98 }}
+      transition={{ duration: 0.12, ease: EASE_OUT }}
+      tabIndex={interactive ? 0 : undefined}
+      className={`animated-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#377375] ${className}`}
       {...rest}
     >
       {children}
@@ -202,6 +346,7 @@ interface CountUpProps {
   decimals?: number;
   formatter?: (val: number) => string;
   className?: string;
+  triggerOnView?: boolean;
 }
 
 export function CountUp({
@@ -212,12 +357,17 @@ export function CountUp({
   decimals = 0,
   formatter,
   className,
+  triggerOnView = false,
 }: CountUpProps) {
   const reduced = useReducedMotion();
+  const ref = useRef<HTMLSpanElement | null>(null);
+  const inView = useInView(ref, { once: true, amount: 0.2 });
+  const shouldStart = !triggerOnView || inView;
   const [display, setDisplay] = useState<number>(reduced ? end : 0);
   const prevEndRef = useRef<number>(reduced ? end : 0);
 
   useEffect(() => {
+    if (!shouldStart) return;
     if (reduced) {
       setDisplay(end);
       prevEndRef.current = end;
@@ -253,7 +403,7 @@ export function CountUp({
 
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [end, duration, reduced]);
+  }, [end, duration, reduced, shouldStart]);
 
   const rounded = decimals > 0 ? Number(display.toFixed(decimals)) : Math.round(display);
   const formatted = formatter
@@ -263,7 +413,11 @@ export function CountUp({
         maximumFractionDigits: decimals,
       })}${suffix}`;
 
-  return <span className={`tabular-nums ${className ?? ''}`}>{formatted}</span>;
+  return (
+    <span ref={ref} className={`tabular-nums ${className ?? ''}`}>
+      {formatted}
+    </span>
+  );
 }
 
 /* -------------------------------------------------------------------------- */
