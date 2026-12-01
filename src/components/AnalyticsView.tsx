@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   Bar,
   BarChart,
@@ -22,7 +22,7 @@ import type {
 } from '../types/dukaan';
 import { api, type LowStockProductWithRestock } from '../lib/api';
 import { formatCurrency } from '../lib/format';
-import { CountUp, Skeleton, StaggerContainer, StaggerItem } from './animations';
+import { CountUp, EASE_OUT, Skeleton, StaggerContainer, StaggerItem } from './animations';
 
 interface AnalyticsViewProps {
   shop: Shop;
@@ -146,20 +146,29 @@ export function AnalyticsView({ shop, refreshTrigger }: AnalyticsViewProps) {
         </div>
 
         <div className="flex items-center gap-1 self-start rounded-lg bg-[#E9F2EC] p-1 sm:self-auto dark:bg-[#233E44]">
-          {([1, 7, 30] as const).map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => setDays(d)}
-              className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                days === d
-                  ? 'bg-[#2A484E] text-white'
-                  : 'text-[#4F686E] hover:text-[#1A3338] dark:text-[#B4D1C2]'
-              }`}
-            >
-              {d === 1 ? 'Today' : `Last ${d} days`}
-            </button>
-          ))}
+          {([1, 7, 30] as const).map((d) => {
+            const active = days === d;
+            return (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDays(d)}
+                className={`relative rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  active ? 'text-white' : 'text-[#4F686E] hover:text-[#1A3338] dark:text-[#B4D1C2]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="analytics-range-pill"
+                    transition={reduced ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+                    className="absolute inset-0 rounded-md bg-[#2A484E]"
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="relative z-10">{d === 1 ? 'Today' : `Last ${d} days`}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

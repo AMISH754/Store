@@ -109,7 +109,7 @@ export function Layout({
                   type="button"
                   onClick={() => onNavigate(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`relative flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-150 cursor-pointer ${
+                  className={`group relative flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors duration-150 cursor-pointer ${
                     isActive
                       ? 'font-semibold text-[#1A3338]'
                       : 'text-[#DDEFE3] hover:bg-[#34565D]'
@@ -124,13 +124,13 @@ export function Layout({
                     />
                   )}
                   <span className="relative z-10 flex items-center gap-3 whitespace-nowrap">
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5" />
                     {item.label}
                   </span>
                   {item.tag && (
                     <span
-                      className={`relative z-10 text-[11px] font-bold transition-colors duration-150 ${
-                        isActive ? 'text-[#1A3338]' : 'text-[#BCE3D0]'
+                      className={`relative z-10 rounded px-1.5 py-0.5 text-[10px] font-bold transition-colors duration-150 ${
+                        isActive ? 'bg-[#2A484E]/15 text-[#1A3338]' : 'bg-[#BCE3D0]/15 text-[#BCE3D0]'
                       }`}
                     >
                       {item.tag}
@@ -144,7 +144,13 @@ export function Layout({
 
         {/* Bottom environment info */}
         <div className="rounded-xl bg-[#34565D] p-3.5 text-xs leading-relaxed text-[#C6DFD3]">
-          <div className="font-semibold text-[#DDEFE3]">
+          <div className="flex items-center gap-2 font-semibold text-[#DDEFE3]">
+            <span
+              aria-hidden="true"
+              className={`dot-breathe h-2 w-2 rounded-full ${
+                isDemoMode ? 'bg-[#F4C982]' : 'bg-[#8EE0B9]'
+              }`}
+            />
             {isDemoMode ? 'Demo Workspace' : 'Supabase Connected'}
           </div>
           <p className="mt-1">

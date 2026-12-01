@@ -489,9 +489,8 @@ export function ModalDialog({ children, className = '' }: ModalDialogProps) {
   return (
     <motion.div
       initial={{ opacity: 0, scale: 0.96 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ duration: 0.2, ease: EASE_OUT }}
+      animate={{ opacity: 1, scale: 1, transition: { duration: 0.2, ease: EASE_OUT } }}
+      exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.14, ease: EASE_OUT } }}
       onClick={(e) => e.stopPropagation()}
       className={className}
     >
@@ -544,12 +543,52 @@ export function Toast({ message, type = 'success', onDismiss }: ToastProps) {
       role="status"
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 8 }}
+      exit={{ opacity: 0, y: 8, transition: { duration: 0.15, ease: EASE_OUT } }}
       transition={{ duration: 0.22, ease: EASE_OUT }}
-      className={`fixed top-4 left-1/2 z-50 -translate-x-1/2 rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg lg:top-auto lg:left-auto lg:right-6 lg:bottom-6 lg:translate-x-0 ${palette}`}
+      className={`fixed top-4 left-1/2 z-50 -translate-x-1/2 overflow-hidden rounded-xl border px-4 py-2.5 text-sm font-medium shadow-lg lg:top-auto lg:left-auto lg:right-6 lg:bottom-6 lg:translate-x-0 ${palette}`}
     >
       {message}
+      <motion.span
+        aria-hidden="true"
+        key={message}
+        initial={{ scaleX: 1 }}
+        animate={{ scaleX: 0 }}
+        transition={{ duration: 3, ease: 'linear' }}
+        style={{ transformOrigin: 'left' }}
+        className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#A8D8CD]/80"
+      />
     </motion.div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* DrawCheckmark (reusable pathLength checkmark)                              */
+/* -------------------------------------------------------------------------- */
+
+interface DrawCheckmarkProps {
+  className?: string;
+}
+
+export function DrawCheckmark({ className = 'h-4 w-4' }: DrawCheckmarkProps) {
+  const reduced = useReducedMotion();
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <motion.path
+        d="M5 13l4 4L19 7"
+        initial={reduced ? undefined : { pathLength: 0 }}
+        animate={{ pathLength: 1 }}
+        transition={{ duration: 0.28, ease: EASE_OUT }}
+      />
+    </svg>
   );
 }
 
@@ -571,6 +610,7 @@ export function PressableButton({
 
   return (
     <motion.button
+      whileHover={reduced || disabled ? undefined : { y: -1 }}
       whileTap={reduced || disabled ? undefined : { scale: 0.97 }}
       transition={{ duration: 0.15, ease: EASE_OUT }}
       disabled={disabled}

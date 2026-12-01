@@ -6,6 +6,7 @@ import { api } from '../lib/api';
 import { formatCurrency, formatShortDate, getInitials } from '../lib/format';
 import {
   CountUp,
+  DrawCheckmark,
   EASE_OUT,
   ModalDialog,
   ModalOverlay,
@@ -343,12 +344,13 @@ export function KhataView({ shop, onDataMutated, refreshTrigger }: KhataViewProp
                         </td>
                         <td className="py-3 text-right">
                           <span
-                            className={`text-xs font-semibold ${
+                            className={`inline-flex items-center justify-end gap-1 text-xs font-semibold ${
                               isPending
                                 ? 'text-[#A15C07] dark:text-[#F4C982]'
                                 : 'text-[#1E7E5A] dark:text-[#8EE0B9]'
                             }`}
                           >
+                            {!isPending && <DrawCheckmark className="h-3 w-3" />}
                             {isPending ? 'Pending' : 'Clear'}
                           </span>
                         </td>

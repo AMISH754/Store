@@ -176,7 +176,7 @@ export function DashboardView({
               type="button"
               onClick={() => onNavigate('voice')}
               aria-label="Start Voice Assistant"
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#BCE3D0] text-[#1A3338] ring-8 ring-[#BCE3D0]/15 transition-transform hover:scale-105 cursor-pointer"
+              className="mic-idle-breathe flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#BCE3D0] text-[#1A3338] ring-8 ring-[#BCE3D0]/15 transition-transform hover:scale-105 cursor-pointer"
             >
               <Mic className="h-6 w-6" />
             </button>
@@ -190,15 +190,19 @@ export function DashboardView({
                   '10 packet Maggi add karo',
                   'Ramesh ne 200 wapas diye',
                   'Chawal ka stock kitna hai?',
-                ].map((sample) => (
-                  <button
+                ].map((sample, idx) => (
+                  <motion.button
                     key={sample}
                     type="button"
+                    initial={reduced ? undefined : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.25, delay: reduced ? 0 : idx * 0.06, ease: EASE_OUT }}
+                    whileTap={reduced ? undefined : { scale: 0.97 }}
                     onClick={() => onNavigate('voice', sample)}
                     className="rounded-lg bg-[#375C63] px-3 py-1.5 text-xs font-medium text-[#DDEFE3] transition-colors hover:bg-[#416C74] cursor-pointer"
                   >
                     “{sample}”
-                  </button>
+                  </motion.button>
                 ))}
               </div>
             </div>
@@ -216,7 +220,7 @@ export function DashboardView({
 
       {/* KPI Cards Grid */}
       <StaggerContainer
-        staggerDelay={0.06}
+        staggerDelay={0.05}
         className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6"
       >
         {[

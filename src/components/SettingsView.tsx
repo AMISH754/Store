@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { LogOut, Moon, RefreshCw, ShieldCheck, Sun, Zap } from 'lucide-react';
+import { Loader2, LogOut, Moon, RefreshCw, ShieldCheck, Sun, Zap } from 'lucide-react';
 import type { MultiModelPoolStatus, PreferredLanguage, Profile, Shop } from '../types/dukaan';
 import { api } from '../lib/api';
-import { FadeUp } from './animations';
+import { DrawCheckmark, FadeUp } from './animations';
 
 interface SettingsViewProps {
   shop: Shop;
@@ -238,9 +238,14 @@ export function SettingsView({
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full rounded-xl bg-[#2A484E] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1E353A] disabled:opacity-60 cursor-pointer dark:bg-[#BCE3D0] dark:text-[#192D31]"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2A484E] py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1E353A] disabled:opacity-60 cursor-pointer dark:bg-[#BCE3D0] dark:text-[#192D31]"
               >
-                {saving ? 'Saving...' : 'Save changes'}
+                {saving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : feedback?.type === 'success' ? (
+                  <DrawCheckmark className="h-4 w-4" />
+                ) : null}
+                {saving ? 'Saving...' : feedback?.type === 'success' ? 'Saved' : 'Save changes'}
               </button>
             </form>
           </section>

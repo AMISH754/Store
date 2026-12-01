@@ -237,6 +237,40 @@
   }
 }
 
+/* Marquee strip (transform-only, pauses on hover, disabled in reduced motion) */
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 28s linear infinite;
+}
+
+.marquee-wrap:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+/* Breathing status dot */
+@keyframes dotBreathe {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.dot-breathe {
+  animation: dotBreathe 2.4s ease-in-out infinite;
+}
+
 /* -------------------------------------------------------------------------- */
 /* prefers-reduced-motion: Turn off or minimize all transitions and keyframes */
 /* -------------------------------------------------------------------------- */
@@ -255,7 +289,9 @@
   .animate-shake,
   .badge-pulse-3x,
   .new-row-flash,
-  .cta-shimmer::after {
+  .cta-shimmer::after,
+  .marquee-track,
+  .dot-breathe {
     animation: none !important;
   }
 }

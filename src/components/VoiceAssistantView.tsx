@@ -289,19 +289,29 @@ export function VoiceAssistantView({
             aria-label="Voice language"
             className="flex items-center gap-1 rounded-lg bg-[#E9F2EC] p-1 dark:bg-[#233E44]"
           >
-            {(['Hindi', 'Hinglish', 'English'] as PreferredLanguage[]).map((lang) => (
-              <button
-                key={lang}
-                type="button"
-                onClick={() => setLanguage(lang)}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${language === lang
-                  ? 'bg-[#2A484E] text-white'
-                  : 'text-[#4F686E] hover:text-[#1A3338] dark:text-[#B4D1C2]'
+            {(['Hindi', 'Hinglish', 'English'] as PreferredLanguage[]).map((lang) => {
+              const active = language === lang;
+              return (
+                <button
+                  key={lang}
+                  type="button"
+                  onClick={() => setLanguage(lang)}
+                  className={`relative rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                    active ? 'text-white' : 'text-[#4F686E] hover:text-[#1A3338] dark:text-[#B4D1C2]'
                   }`}
-              >
-                {lang}
-              </button>
-            ))}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="voice-lang-pill"
+                      transition={reduced ? { duration: 0 } : { duration: 0.2, ease: EASE_OUT }}
+                      className="absolute inset-0 rounded-md bg-[#2A484E]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{lang}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -397,6 +407,11 @@ export function VoiceAssistantView({
                 <span
                   aria-hidden="true"
                   className="pulse-ring-delayed pointer-events-none absolute inset-0 rounded-full border-2 border-[#A8D8CD]/50"
+                />
+                <span
+                  aria-hidden="true"
+                  style={{ animationDelay: '1.1s' }}
+                  className="pulse-ring pointer-events-none absolute inset-0 rounded-full border-2 border-[#DDEFE3]/40"
                 />
               </>
             )}

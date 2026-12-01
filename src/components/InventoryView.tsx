@@ -419,11 +419,21 @@ export function InventoryView({
                         ? { label: 'Low Stock', cls: 'text-[#A15C07] dark:text-[#F4C982]' }
                         : { label: 'In Stock', cls: 'text-[#1E7E5A] dark:text-[#8EE0B9]' };
 
+                  const isOut = p.stock_quantity <= 0;
+                  const stockRatio = Math.min(
+                    1,
+                    Math.max(0, p.stock_quantity / Math.max(1, p.low_stock_threshold * 3)),
+                  );
+
                   return (
                     <tr
                       key={p.id}
                       className={`transition-colors duration-150 hover:bg-[#F7FAF8] dark:hover:bg-[#29484F] ${
-                        highlightedId === p.id ? 'new-row-flash' : ''
+                        highlightedId === p.id
+                          ? 'new-row-flash'
+                          : isOut
+                            ? 'bg-[#FDECEB]/40 dark:bg-[#3F2A27]/35'
+                            : ''
                       }`}
                     >
                       <td className="py-3 pr-3 font-semibold text-[#1A3338] dark:text-[#DDEFE3]">
@@ -436,7 +446,24 @@ export function InventoryView({
                         {p.sku || '—'}
                       </td>
                       <td className="py-3 pr-3 text-right font-mono-num font-bold text-[#1A3338] dark:text-[#DDEFE3]">
-                        <CountUp end={p.stock_quantity} duration={450} /> {p.unit}
+                        <div>
+                          <CountUp end={p.stock_quantity} duration={450} /> {p.unit}
+                        </div>
+                        <div className="ml-auto mt-1 h-1 w-14 overflow-hidden rounded-full bg-[#E6ECE9] dark:bg-[#1B3136]">
+                          <div
+                            style={{
+                              transform: `scaleX(${stockRatio})`,
+                              transformOrigin: 'left',
+                            }}
+                            className={`h-full w-full transition-transform duration-300 ${
+                              isOut
+                                ? 'bg-[#C23B2B]'
+                                : p.stock_quantity <= p.low_stock_threshold
+                                  ? 'bg-[#D97706]'
+                                  : 'bg-[#377375]'
+                            }`}
+                          />
+                        </div>
                       </td>
                       <td className="py-3 pr-3 text-right font-mono-num text-xs text-[#546E74] dark:text-[#B4D1C2]">
                         {p.purchase_price !== null

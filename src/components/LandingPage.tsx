@@ -206,7 +206,7 @@ export function LandingPage({
               type="button"
               onClick={onTryDemo}
               disabled={demoLoading}
-              className="min-h-[44px] whitespace-nowrap shrink-0 rounded-lg bg-[#2A484E] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#377375] disabled:opacity-60 cursor-pointer dark:bg-[#A8D8CD] dark:text-[#192D31] dark:hover:bg-[#DDEFE3]"
+              className="cta-shimmer min-h-[44px] whitespace-nowrap shrink-0 rounded-lg bg-[#2A484E] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#377375] disabled:opacity-60 cursor-pointer dark:bg-[#A8D8CD] dark:text-[#192D31] dark:hover:bg-[#DDEFE3]"
             >
               {demoLoading ? 'Loading...' : 'Try Demo'}
             </PressableButton>
@@ -463,8 +463,9 @@ export function LandingPage({
                   </p>
                 </div>
                 <div className="bg-[#DDEFE3] px-4 py-4 transition-colors duration-200 group-hover:bg-[#CEEAD7] dark:bg-[#233E44] dark:group-hover:bg-[#294950]">
-                  <div className="text-[11px] font-bold text-[#2A484E] dark:text-[#A8D8CD]">
-                    DukaanMitra
+                  <div className="flex items-center justify-between text-[11px] font-bold text-[#2A484E] dark:text-[#A8D8CD]">
+                    <span>DukaanMitra</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1" />
                   </div>
                   <p className="mt-1 text-sm text-[#1A2E33] dark:text-[#DDEFE3]">{card.solution}</p>
                 </div>
@@ -617,6 +618,29 @@ export function LandingPage({
                 </div>
               ))}
             </div>
+
+            {!reduced && (
+              <div className="marquee-wrap mt-6 overflow-hidden rounded-xl border border-[#A8D8CD]/70 bg-white/70 py-2.5 dark:border-[#35565D] dark:bg-[#192D31]/60">
+                <div className="marquee-track gap-6 px-3 text-xs font-medium text-[#2A484E] dark:text-[#BCE3D0]">
+                  {[
+                    '“10 packet Maggi add karo”',
+                    '“Ramesh ne 500 rupaye udhaar liye”',
+                    '“चावल का स्टॉक कितना बचा है?”',
+                    '“Aaj ki total sale batao”',
+                    '“Bijli ka bill 1200 rupaye bhara”',
+                    '“10 packet Maggi add karo”',
+                    '“Ramesh ne 500 rupaye udhaar liye”',
+                    '“चावल का स्टॉक कितना बचा है?”',
+                    '“Aaj ki total sale batao”',
+                    '“Bijli ka bill 1200 rupaye bhara”',
+                  ].map((phrase, idx) => (
+                    <span key={idx} className="whitespace-nowrap px-2">
+                      {phrase}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </section>
       </ScrollReveal>
@@ -683,29 +707,34 @@ export function LandingPage({
       </ScrollReveal>
 
       {/* CTA Banner */}
-      <ScrollReveal>
-        <section className="mx-auto max-w-5xl px-5 pb-16 sm:px-6">
-          <div className="rounded-2xl bg-[#2A484E] px-6 py-12 text-center text-white">
-            <h2 className="mx-auto max-w-lg text-2xl font-bold sm:text-3xl">
-              Aaj hi apni dukaan ko voice-first banao
-            </h2>
-            <p className="mt-2 text-sm text-[#DDEFE3]">
-              Bilkul free shuru karein — aapka data sirf aapko dikhta hai aur har hisaab surakshit rehta hai.
-            </p>
-            <PressableButton
-              type="button"
-              onClick={onTryDemo}
-              disabled={demoLoading}
-              className="cta-shimmer mt-6 min-h-[46px] rounded-lg bg-[#A8D8CD] px-6 py-3 text-sm font-bold text-[#1A2E33] transition-colors duration-150 hover:bg-[#DDEFE3] cursor-pointer"
-            >
-              {demoLoading ? 'Demo khul raha hai...' : 'Try Demo (Free)'}
-            </PressableButton>
-          </div>
-        </section>
-      </ScrollReveal>
+      <motion.section
+        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
+        whileInView={{ opacity: 1, scale: 1 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.4, ease: EASE_OUT }}
+        className="mx-auto max-w-5xl px-5 pb-16 sm:px-6"
+      >
+        <div className="rounded-2xl bg-[#2A484E] px-6 py-12 text-center text-white">
+          <h2 className="mx-auto max-w-lg text-2xl font-bold sm:text-3xl">
+            Aaj hi apni dukaan ko voice-first banao
+          </h2>
+          <p className="mt-2 text-sm text-[#DDEFE3]">
+            Bilkul free shuru karein — aapka data sirf aapko dikhta hai aur har hisaab surakshit rehta hai.
+          </p>
+          <PressableButton
+            type="button"
+            onClick={onTryDemo}
+            disabled={demoLoading}
+            className="cta-shimmer mt-6 min-h-[46px] rounded-lg bg-[#A8D8CD] px-6 py-3 text-sm font-bold text-[#1A2E33] transition-colors duration-150 hover:bg-[#DDEFE3] cursor-pointer"
+          >
+            {demoLoading ? 'Demo khul raha hai...' : 'Try Demo (Free)'}
+          </PressableButton>
+        </div>
+      </motion.section>
 
       {/* Footer */}
-      <footer className="border-t border-[#E6ECE9] py-8 dark:border-[#35565D]">
+      <Reveal direction="none" duration={0.35}>
+        <footer className="border-t border-[#E6ECE9] py-8 dark:border-[#35565D]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 text-xs text-[#374F54] sm:px-6 dark:text-[#CDE8DA]">
           <div>
             <strong className="text-[#1A2E33] dark:text-[#DDEFE3]">DukaanMitra</strong> · बोलो, दुकान चलाओ
@@ -728,6 +757,7 @@ export function LandingPage({
           </div>
         </div>
       </footer>
+      </Reveal>
     </div>
   );
 }
